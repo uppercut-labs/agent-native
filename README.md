@@ -72,7 +72,8 @@ MCP handler on loopback with managed cleanup. The isolated `/harness/codex` adap
 controls an installed Codex app-server using managed ChatGPT sign-in; its local
 Luna two-turn/resume proof passed. The isolated `/harness/cursor` adapter controls local or
 cloud Cursor agents through the optional `@cursor/sdk` peer with an API key you pass in;
-its provider-free tests pass, and its opt-in live proof has not been run. See
+its provider-free tests pass, and its opt-in local live proof passed on 2026-12-06 with
+Composer 2.5 on Apple silicon macOS (the cloud target is not yet exercised live). See
 [harness contracts](docs/programmatic-harness.md), [Codex lifecycle](docs/harness-codex.md)
 and [Cursor lifecycle](docs/harness-cursor.md).
 

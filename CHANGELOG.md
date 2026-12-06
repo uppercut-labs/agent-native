@@ -6,6 +6,7 @@ All notable changes will be recorded here.
 
 - Add `@uppercut-labs/agent-native/harness/cursor`, an adapter for local and cloud Cursor agents built on the Cursor TypeScript SDK. `@cursor/sdk` is an optional peer dependency, the API key comes only from the factory, and a target is available only when its configuration is explicit.
 - Add the opt-in `npm run proof:cursor` two-turn resume proof. Regular checks use a fake SDK module and never launch a real agent.
+- Add the optional `modelParams` option to the Cursor adapter, which selects a model variant such as `{ fast: 'false' }`, and the matching `--model-param` flag to `npm run proof:cursor`. A usage-limit refusal from Cursor now surfaces as `provider-unavailable` with a fixed usage message instead of `invalid-request`. The local two-turn proof passed against Composer 2.5 on Apple silicon macOS.
 - Every entry point is now stable under SemVer, including the browser, framework, init, doctor, publication, harness (Codex and Cursor) and UI entry points. A breaking change to any of them needs a new major version. `npm run check:api` now covers every entry point in the package's `exports` map, and the API baseline grew to match.
 - State plainly in the README and the guides what the 1.1.0 and 1.2.0 entry points do and where they stop, and remove the stale claims that their source was outside the default branch.
 

@@ -31,6 +31,12 @@ Select `model` explicitly with a model id your account can use (the SDK lists th
 `Cursor.models.list()`). The SDK requires a model for local agents; the adapter requires one
 for both targets and never substitutes another.
 
+Some models have variants that differ in speed and price. `Cursor.models.list()` shows each
+model's parameters and which variant is the default; for `composer-2.5` the default variant is
+`fast=true`. Pass `modelParams` to choose a variant, for example `{ fast: 'false' }`. The
+adapter forwards the entries as the SDK's model `params` on create and resume, and sends none
+when `modelParams` is absent.
+
 ## Configuration
 
 ```ts
@@ -133,7 +139,8 @@ started. When `agent.send` throws, `runTurn` rejects before `turn-started` with 
 | SDK error | Reason |
 | --- | --- |
 | `AuthenticationError`, `IntegrationNotConnectedError`, a rejected key | `authentication-required` |
-| `ConfigurationError` | `invalid-request` |
+| `ConfigurationError` with code `usage_limit_exceeded` (no usage or prepaid balance left) | `provider-unavailable` |
+| Any other `ConfigurationError` (for example an unknown model id) | `invalid-request` |
 | `AgentNotFoundError` | `session-not-found` |
 | `AgentBusyError` | `turn-active` |
 | Any other SDK error with `isRetryable` | `provider-unavailable` |
@@ -174,16 +181,21 @@ mismatched agent ids. The same module types were checked structurally against th
 `@cursor/sdk` 1.5.5 declarations. `npm run check:portability` imports the export from a
 fresh consumer without the SDK and checks the missing-SDK message.
 
-The live proof has not been run. To opt into real inference and Cursor usage in a disposable
-local workspace:
+The local live proof passed on 2026-12-06 with `composer-2.5` (standard variant, `fast=false`)
+on Apple silicon macOS with the default `local.sandbox: true`; the
+[evidence](evidence/cursor-harness.md) records the result. To opt into real inference and
+Cursor usage in a disposable local workspace:
 
 ```sh
 CURSOR_API_KEY=your-key npm run proof:cursor -- --model your-model-id
+# Choose a variant of the model with one or more --model-param flags:
+CURSOR_API_KEY=your-key npm run proof:cursor -- --model composer-2.5 --model-param fast=false
 ```
 
 The script reads the key and hands it to the adapter. It creates `proof.txt` with
 `hello world`, closes the session, resumes it through a new adapter and changes the file to
 `hello Cursor`, then prints normalized evidence and removes its workspace. Regular checks
-never launch it. Cloud operation and the local sandbox on a specific platform are not
-exercised. See [version evidence](evidence/cursor-harness.md) and the
+never launch it. Cloud operation is not exercised: it needs a prepaid Cursor balance, and
+the account used for the local proof had none (the run is refused with `usage_limit_exceeded`).
+The local sandbox was checked on Apple silicon macOS only; Windows is not exercised. See [version evidence](evidence/cursor-harness.md) and the
 [Cursor SDK documentation](https://cursor.com/docs/api/sdk/typescript).

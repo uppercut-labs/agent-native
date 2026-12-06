@@ -47,6 +47,12 @@ export type CursorHarnessOptions = {
   readonly apiKey: string;
   /** Explicit model id. The adapter never substitutes another model. */
   readonly model: string;
+  /**
+   * Optional parameters of that model as listed by `Cursor.models.list()`, for example
+   * `{ fast: 'false' }`. Without them Cursor applies the model's default variant, which can be
+   * a different (for some models a faster and costlier) variant than the one you intend.
+   */
+  readonly modelParams?: Readonly<Record<string, string>>;
   /** Enables the local target. Requests still carry their own explicit workspace. */
   readonly local?: CursorLocalConfig;
   /** Enables the cloud target for exactly one explicit repository. */
@@ -84,7 +90,7 @@ export type CursorAgent = {
 
 export type CursorAgentOptions = {
   apiKey: string;
-  model: { id: string };
+  model: { id: string; params?: { id: string; value: string }[] };
   local?: {
     cwd: string;
     settingSources: never[];
@@ -119,6 +125,8 @@ export type CursorSdk = {
 
 const SDK_MISSING_GUIDANCE: string =
   'Cursor SDK unavailable. Install @cursor/sdk or pass the loaded module as the sdk option.';
+const USAGE_LIMIT_GUIDANCE: string =
+  'Cursor refused the request because the account has no usage available. Check its usage limit or billing.';
 const AUTHENTICATION_GUIDANCE: string =
   'Cursor rejected the API key or account access. Check the apiKey given to the adapter.';
 
@@ -161,6 +169,10 @@ function bounded(value: number | undefined, fallback: number, maximum: number): 
     throw new CursorHarnessError('invalid-request');
   }
   return result;
+}
+// Cursor reports an exhausted allowance as a ConfigurationError whose code is usage_limit_exceeded.
+function usageLimited(error: unknown): boolean {
+  return object(error) && /^usage_limit/i.test(String(error['code'] ?? ''));
 }
 function settle<T>(work: () => T | Promise<T>): Promise<T> {
   return Promise.resolve().then(work);
@@ -249,6 +261,21 @@ function copyMcpServers(
   }
   return copy;
 }
+function copyModelParams(
+  params: Readonly<Record<string, string>> | undefined,
+): { id: string; value: string }[] | undefined {
+  if (params === undefined) return undefined;
+  if (!object(params)) throw new CursorHarnessError('invalid-request');
+  const names: string[] = Object.keys(params);
+  if (names.length === 0 || names.length > 8) throw new CursorHarnessError('invalid-request');
+  return names.map((id: string): { id: string; value: string } => {
+    const value: unknown = params[id];
+    if (!/^[A-Za-z0-9_.-]{1,64}$/.test(id) || !text(value, 128)) {
+      throw new CursorHarnessError('invalid-request');
+    }
+    return { id, value };
+  });
+}
 function parseUrl(value: unknown): URL {
   if (!text(value, 2048)) throw new CursorHarnessError('invalid-request');
   let url: URL;
@@ -308,6 +335,9 @@ export function createCursorHarnessAdapter(
     throw new CursorHarnessError('invalid-request');
   }
   const apiKey: string = options.apiKey;
+  const modelParams: { id: string; value: string }[] | undefined = copyModelParams(
+    options.modelParams,
+  );
   const localMcp: CursorAgentOptions['mcpServers'] = options.local
     ? copyMcpServers(options.local.mcpServers, 'local')
     : undefined;
@@ -389,6 +419,8 @@ export function createCursorHarnessAdapter(
     if (is(sdk.AgentNotFoundError)) return 'session-not-found';
     if (is(sdk.AgentBusyError)) return 'turn-active';
     if (is(sdk.ConfigurationError)) {
+      // An exhausted allowance or prepaid balance is a valid request the account cannot serve.
+      if (usageLimited(error)) return 'provider-unavailable';
       // A rejected key is reported as a configuration error carrying this fixed backend code.
       return object(error) && /BAD_USER_API_KEY/.test(String(error['code'] ?? error['message']))
         ? 'authentication-required'
@@ -399,9 +431,11 @@ export function createCursorHarnessAdapter(
   }
   function translate(sdk: CursorSdk, error: unknown): CursorHarnessError {
     const reason: HarnessFailureReason = classify(sdk, error);
-    return error instanceof CursorHarnessError && error.reason === reason
-      ? error
-      : new CursorHarnessError(reason);
+    if (error instanceof CursorHarnessError && error.reason === reason) return error;
+    return new CursorHarnessError(
+      reason,
+      reason === 'provider-unavailable' && usageLimited(error) ? USAGE_LIMIT_GUIDANCE : undefined,
+    );
   }
 
   async function workspaceFor(path: unknown): Promise<string> {
@@ -415,11 +449,16 @@ export function createCursorHarnessAdapter(
       throw new CursorHarnessError('invalid-request');
     }
   }
+  function modelSelection(): CursorAgentOptions['model'] {
+    return modelParams === undefined
+      ? { id: model }
+      : { id: model, params: modelParams.map((entry) => ({ ...entry })) };
+  }
   function agentOptions(target: HarnessTarget, workspace: string | undefined): CursorAgentOptions {
     if (target === 'local') {
       return {
         apiKey,
-        model: { id: model },
+        model: modelSelection(),
         local: {
           cwd: workspace as string,
           // Ambient Cursor rules, team MCP servers and plugins are not loaded.
@@ -434,7 +473,7 @@ export function createCursorHarnessAdapter(
     >;
     return {
       apiKey,
-      model: { id: model },
+      model: modelSelection(),
       cloud: { ...cloud, repos: cloud.repos.map((repo) => ({ ...repo })) },
       ...(cloudMcp === undefined ? {} : { mcpServers: { ...cloudMcp } }),
     };
