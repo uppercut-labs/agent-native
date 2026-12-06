@@ -16,6 +16,7 @@ that were tested; it is not a claim for all releases of a runtime or every clien
 | Deployed protected MCP | [Domain Expansion evidence](evidence/gate-2-domain-expansion.md) | Cloudflare Worker with Neon in production: official MCP SDK client 2.3.0 and Claude Code 2.1.285 against `https://domains.uppercut-labs.com/mcp`, with bearer tokens, grants, typed outcomes and a rollback drill |
 | Commercial agent hosts over MCP | `node test/uan023-agent-host.mjs agy` or `claude` (opt-in inference) | Antigravity CLI 1.2.14/1.3.3 and Claude Code 2.1.286 called the E04 flagship tool, with found and invalid cases ([evidence](evidence/UAN-023-commercial-agent-hosts.md)) |
 | MCP Apps | `npm run example:e09` | Official ext-apps App/AppBridge fixture and local MCP client; no commercial host claim |
+| Cursor harness | `npm run proof:cursor -- --model MODEL` (explicit inference opt-in, not yet run) | Provider-free suite against a fake SDK module and a type comparison with `@cursor/sdk` 1.5.5; no live local or cloud run; [evidence](evidence/cursor-harness.md) |
 | Codex local harness | `npm run proof:codex -- --model gpt-5.6-luna` (explicit inference opt-in) | CLI 0.145.0, managed ChatGPT login, two file writes and same-thread resume across processes; [evidence](evidence/codex-harness.md) |
 
 Use Node.js 22 or newer and `npm ci` at the repository root before a listed command.

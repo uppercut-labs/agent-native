@@ -2,6 +2,12 @@
 
 All notable changes will be recorded here.
 
+## Unreleased
+
+- Add `@uppercut-labs/agent-native/harness/cursor`, an adapter for local and cloud Cursor agents built on the Cursor TypeScript SDK. `@cursor/sdk` is an optional peer dependency, the API key comes only from the factory, and a target is available only when its configuration is explicit.
+- Add the opt-in `npm run proof:cursor` two-turn resume proof. Regular checks use a fake SDK module and never launch a real agent.
+- State plainly in the README what the 1.1.0 and 1.2.0 entry points do and where they stop, and remove the stale claim that their source was outside the default branch.
+
 ## 1.2.0 — npm release (November 2026)
 
 - Add experimental `@uppercut-labs/agent-native/ui` subpaths: a bounded A2UI 1.0 custom-catalog state engine with a JSONL decoder (`/ui`), review queue, parameter explorer and media annotation builders (`/ui/patterns`), capability-to-view registration for MCP Apps (`/ui/presentation`), a host-mediated action port (`/ui/mcp`), a React renderer for an application-supplied element factory (`/ui/react`), a DOM preview renderer (`/ui/dom`) and light and dark theme styles (`/ui/styles`).
