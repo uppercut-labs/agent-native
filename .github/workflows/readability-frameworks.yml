@@ -68,7 +68,7 @@ jobs:
       - run: |
           cd "examples/readability/$FRAMEWORK"
           npm ci
-          npm install --no-save --package-lock=false "$RUNNER_TEMP"/site-candidate/uppercut-labs-agent-native-*.tgz
+          npm install --no-save "$RUNNER_TEMP"/site-candidate/uppercut-labs-agent-native-*.tgz
           READABILITY_EDITION=original READABILITY_PUBLICATION=disabled npm run build
       - run: |
           cd examples/readability/checks
