@@ -4,8 +4,8 @@ The isolated `@uppercut-labs/agent-native/harness/cursor` export controls Cursor
 through the Cursor TypeScript SDK (`@cursor/sdk`), on the local machine or on Cursor's
 cloud. The application installs `@cursor/sdk` itself; it is an optional peer dependency
 and is loaded the first time a session opens. Importing the export or creating the adapter
-starts no agent and makes no network call. The adapter is not
-part of the published 1.2.0 package.
+starts no agent and makes no network call. The adapter ships in
+the published package since 1.3.0.
 
 ## Installation
 
