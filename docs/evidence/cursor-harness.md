@@ -49,7 +49,7 @@ Real values from the failing cases; none of them runs a model.
 | --- | --- | --- |
 | Model id not in the account's list | `Agent.create` throws `ConfigurationError` with no `code`; the message lists the available models | `invalid-request` |
 | Rejected API key | `Agent.create` throws `AuthenticationError`, `code` `error`, `status` 401, message "Invalid User API Key" | `authentication-required` |
-| Cloud agent while the account has no prepaid balance | `Agent.create` succeeds; `agent.send` throws `ConfigurationError`, `code` `usage_limit_exceeded`, `status` 400, `isRetryable` false | Was `invalid-request`; now `provider-unavailable` with a usage-limit message |
+| Cloud agent the account could not serve | `Agent.create` succeeds; `agent.send` throws `ConfigurationError`, `code` `usage_limit_exceeded`, `status` 400, `isRetryable` false | Was `invalid-request`; now `provider-unavailable` with a usage-limit message |
 
 A `RunResult` with status `error` and its `error.code` was not observed, because every failure
 above is thrown before a run exists. The mapping for those codes is unchanged and still comes
@@ -73,6 +73,5 @@ cloud workspace made the suite fail.
 Fresh packed-consumer acceptance imports `/harness/cursor` without the optional SDK and
 checks that opening a session reports the fixed installation guidance.
 
-Pending live acceptance: a cloud run against a disposable repository, which needs a prepaid
-Cursor balance. Sources: the [Cursor SDK documentation](https://cursor.com/docs/api/sdk/typescript)
+Pending live acceptance: a cloud run against a disposable repository. Sources: the [Cursor SDK documentation](https://cursor.com/docs/api/sdk/typescript)
 and the published `@cursor/sdk` 1.5.5 package declarations.
