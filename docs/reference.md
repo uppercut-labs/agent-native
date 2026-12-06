@@ -30,6 +30,7 @@ sources. `npm run docs:check` fails if this page drifts. Agent Native
 | `@uppercut-labs/agent-native/mcp-apps` | `./dist/mcp-apps.d.ts` | `./dist/mcp-apps.js` |
 | `@uppercut-labs/agent-native/harness/mcp-bridge` | `./dist/harness-mcp-bridge.d.ts` | `./dist/harness-mcp-bridge.js` |
 | `@uppercut-labs/agent-native/harness/codex` | `./dist/harness-codex.d.ts` | `./dist/harness-codex.js` |
+| `@uppercut-labs/agent-native/harness/cursor` | `./dist/harness-cursor.d.ts` | `./dist/harness-cursor.js` |
 | `@uppercut-labs/agent-native/publication` | `./dist/publication.d.ts` | `./dist/publication.js` |
 | `@uppercut-labs/agent-native/ui` | `./dist/ui.d.ts` | `./dist/ui.js` |
 | `@uppercut-labs/agent-native/ui/react` | `./dist/ui-react.d.ts` | `./dist/ui-react.js` |
