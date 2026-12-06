@@ -64,4 +64,4 @@ The renderer accepts application-owned media asset keys mapped to approved URLs.
 
 ## Required integration gates
 
-Run the source repository's own compiler, Biome formatting/lint, API/export policy, package portability checks, existing E09 regression and normal `npm run check`, plus the added `check:ui`. Reconcile experimental-export documentation and any API snapshots using the existing policy. `npm run check` runs `check:ui`. No official SDK exchange, real ChatGPT/Claude acceptance, physical phone test, or package publication is claimed.
+Run the source repository's own compiler, Biome formatting/lint, API/export policy, package portability checks, existing E09 regression and normal `npm run check`, plus the added `check:ui`. Reconcile export documentation and the API baseline using the existing policy. `npm run check` runs `check:ui`. No official SDK exchange, real ChatGPT/Claude acceptance, physical phone test, or package publication is claimed.

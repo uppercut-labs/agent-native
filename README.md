@@ -7,9 +7,8 @@ for the first programmatic capability.
 
 To expose a real operation from a working app, start with [adopt an existing site](docs/adopt-existing-site.md).
 For a coding assistant, use [the portable skill or standalone prompt](docs/for-agents.md).
-Node.js 22+ is required. Eleven entry points are stable under SemVer. The browser, framework, init,
-publication, harness and UI entry points follow the narrower guarantee in [stability](docs/stability.md):
-their APIs can change in a minor release, with a changelog note. The package
+Node.js 22+ is required. Every entry point is stable under SemVer: a breaking change needs a new
+major version. See [stability](docs/stability.md). The package
 ships importable capability APIs and an app-owned CLI runner. Version 1.1.0 added a [site publication CLI](docs/site-publication.md) for reviewed public content and [eight native framework examples](docs/readability-frameworks.md); version 1.2.0 added [interactive UI patterns](docs/mcp-apps.md#interactive-ui-patterns-e13) that run as MCP App views.
 
 ## 1.2.0 on npm
@@ -163,7 +162,7 @@ official MCP client SDK is pinned for the local protocol fixture only. See [UAN-
 
 ## Status
 
-Version `1.2.0` is published to npm under MIT; its source is on the default `main` branch. Stable entry points follow semantic versioning; see [stability](docs/stability.md) and [upgrading from 0.1.x](docs/upgrading-to-1.0.md). UAN-002 local acceptance and limitations are in
+Version `1.2.0` is published to npm under MIT; its source is on the default `main` branch. Every entry point follows semantic versioning; see [stability](docs/stability.md) and [upgrading from 0.1.x](docs/upgrading-to-1.0.md). UAN-002 local acceptance and limitations are in
 [UAN-002 evidence](https://github.com/uppercut-labs/agent-native/blob/main/evidence/UAN-002.md); pinned tool versions and upstream references are in [VERSION-EVIDENCE.md](https://github.com/uppercut-labs/agent-native/blob/main/VERSION-EVIDENCE.md).
 The current init acceptance and limits are in [UAN-009 evidence](docs/evidence/UAN-009-init.md).
 The local trusted-auth and grant acceptance is in [UAN-010 evidence](docs/evidence/UAN-010-auth.md).

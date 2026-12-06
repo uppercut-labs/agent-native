@@ -24,7 +24,7 @@ Prefer an existing **public, read-only** operation for the first integration. If
 
 ## 2. Choose a real runtime and surface
 
-Use [adapter decision](references/adapter-decision.md). A local registry alone does **not** make an operation callable by a remote agent. Favor HTTP or official MCP Streamable HTTP on the site's existing server. A static site needs a separate server/Worker sidecar or an explicitly configured on-demand runtime for remote calls. Browser WebMCP is feature-detected and experimental; it must have a human fallback.
+Use [adapter decision](references/adapter-decision.md). A local registry alone does **not** make an operation callable by a remote agent. Favor HTTP or official MCP Streamable HTTP on the site's existing server. A static site needs a separate server/Worker sidecar or an explicitly configured on-demand runtime for remote calls. Browser WebMCP is feature-detected and follows a draft browser API; it must have a human fallback.
 
 Do not suggest `npx agent-native init`, `agent-native init`, an installed global executable, fully automatic code discovery, or an AI-host connection the package does not provide. The `/init` API only handles a narrow reviewed Astro static configuration.
 

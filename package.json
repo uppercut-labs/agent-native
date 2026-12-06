@@ -2,7 +2,7 @@
   "name": "@uppercut-labs/agent-native",
   "version": "1.2.0",
   "license": "MIT",
-  "description": "Typed, permission-checked capability contracts with stable HTTP, CLI and MCP adapters and experimental browser/framework integrations.",
+  "description": "Typed, permission-checked capability contracts with HTTP, CLI and MCP adapters, browser and framework integrations, site publication, programmatic harness adapters and interactive UI patterns.",
   "repository": {
     "type": "git",
     "url": "https://github.com/uppercut-labs/agent-native.git"

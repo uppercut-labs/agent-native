@@ -60,7 +60,7 @@ export function renderReference(manifest, cliSource, sources = {}) {
 This page is generated from [package.json](../package.json) and the
 [CLI parser](https://github.com/uppercut-labs/agent-native/blob/main/src/cli.ts). Run \`node docs-site/reference.mjs\` after changing those
 sources. \`npm run docs:check\` fails if this page drifts. Agent Native
-\`${manifest.version}\`. Stable and experimental entry points are listed in [stability](stability.md).
+\`${manifest.version}\`. Every entry point and its stability guarantee are listed in [stability](stability.md).
 
 ## Typed package entrypoints
 
@@ -69,7 +69,7 @@ sources. \`npm run docs:check\` fails if this page drifts. Agent Native
 ${exportRows.join('\n')}
 
 The package's optional peers are listed in [installation](installation.md). Import only
-the subpath needed by the application. The experimental [site publication CLI](site-publication.md) operates on approved public content.
+the subpath needed by the application. The [site publication CLI](site-publication.md) operates on approved public content.
 
 ## Application CLI arguments
 
