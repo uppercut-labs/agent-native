@@ -195,7 +195,7 @@ CURSOR_API_KEY=your-key npm run proof:cursor -- --model composer-2.5 --model-par
 The script reads the key and hands it to the adapter. It creates `proof.txt` with
 `hello world`, closes the session, resumes it through a new adapter and changes the file to
 `hello Cursor`, then prints normalized evidence and removes its workspace. Regular checks
-never launch it. Cloud operation is not exercised: it needs a prepaid Cursor balance, and
-the account used for the local proof had none (the run is refused with `usage_limit_exceeded`).
+never launch it. Cloud operation is not exercised: during this proof the cloud run was refused with
+`usage_limit_exceeded`.
 The local sandbox was checked on Apple silicon macOS only; Windows is not exercised. See [version evidence](evidence/cursor-harness.md) and the
 [Cursor SDK documentation](https://cursor.com/docs/api/sdk/typescript).
