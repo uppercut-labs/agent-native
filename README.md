@@ -7,13 +7,13 @@ for the first programmatic capability.
 
 To expose a real operation from a working app, start with [adopt an existing site](docs/adopt-existing-site.md).
 For a coding assistant, use [the portable skill or standalone prompt](docs/for-agents.md).
-Node.js 22+ is required. Eleven entry points are stable under SemVer; browser, framework, init
-and harness integrations are experimental. See [stability](docs/stability.md). The package
-ships importable capability APIs and an app-owned CLI runner. Version 1.1.0 added an experimental [site publication CLI](docs/site-publication.md) and [eight native framework examples](docs/readability-frameworks.md); version 1.2.0 adds experimental [interactive UI patterns](docs/mcp-apps.md#interactive-ui-patterns-e13) that run as MCP App views.
+Node.js 22+ is required. Every entry point is stable under SemVer: a breaking change needs a new
+major version. See [stability](docs/stability.md). The package
+ships importable capability APIs and an app-owned CLI runner. Version 1.1.0 added a [site publication CLI](docs/site-publication.md) for reviewed public content and [eight native framework examples](docs/readability-frameworks.md); version 1.2.0 added [interactive UI patterns](docs/mcp-apps.md#interactive-ui-patterns-e13) that run as MCP App views; version 1.3.0 adds a [Cursor harness adapter](docs/harness-cursor.md).
 
-## 1.2.0 on npm
+## 1.3.0 on npm
 
-`@uppercut-labs/agent-native@1.2.0` is published to npm. Install it with `npm install @uppercut-labs/agent-native@1.2.0`. This release adds **experimental** `/ui` subpaths: a review queue, a probability explorer and a media annotation view built on a bounded A2UI 1.0 catalog, with a React renderer and MCP Apps presentation ([E13](docs/mcp-apps.md#interactive-ui-patterns-e13)). Version 1.1.0 added the **experimental** `/publication` API and `agent-native-site` executable for reviewed public site content, plus [eight runnable framework integrations](docs/readability-frameworks.md). Read the [site publication guide](docs/site-publication.md) before using either. The source changes are still in [PR #10](https://github.com/uppercut-labs/agent-native/pull/10), not the default `main` branch; examples and build commands in this checkout apply to the 1.2.0 feature branch. A registry release does not by itself establish hosted compatibility or production deployment approval.
+`@uppercut-labs/agent-native@1.3.0` is published to npm. Install it with `npm install @uppercut-labs/agent-native@1.3.0`. This release adds `/harness/cursor`, an adapter for local and cloud Cursor agents built on the Cursor TypeScript SDK ([guide](docs/harness-cursor.md)), and makes every entry point stable under SemVer. Version 1.2.0 added the `/ui` subpaths: a review queue, a probability explorer and a media annotation view built on a bounded A2UI 1.0 catalog (a subset, not full A2UI conformance), with a React renderer and MCP Apps presentation ([E13](docs/mcp-apps.md#interactive-ui-patterns-e13)). Version 1.1.0 added the `/publication` API and `agent-native-site` executable for reviewed public site content, plus [eight runnable framework integrations](docs/readability-frameworks.md). Read the [site publication guide](docs/site-publication.md) before using either. The source for both releases is on the default `main` branch ([PR #10](https://github.com/uppercut-labs/agent-native/pull/10) merged on 2026-11-21). A registry release does not by itself establish hosted compatibility or production deployment approval.
 
 ## Current scope
 
@@ -26,7 +26,7 @@ shared unit-converter example; E05 covers local and HTTP execution through the C
 UAN-009 adds a programmatic, plan-first retrofit for a narrowly recognized existing Astro static
 site. It tracks owned files, rechecks the plan before applying, and protects human edits during
 restoration. The E01 check installs a local tarball into a copied site and builds the retrofit.
-See the [experimental init guide](docs/getting-started.md) for its limits; no package-level init
+See the [init guide](docs/getting-started.md) for its limits; no package-level init
 command exists.
 
 UAN-010 adds trusted principal and durable grant contracts. E07 demonstrates a local persistent
@@ -70,8 +70,12 @@ Harness control is a sibling of capability execution and preserves its authoriza
 boundary. The Node-only `/harness/mcp-bridge` export serves an application-supplied
 MCP handler on loopback with managed cleanup. The isolated `/harness/codex` adapter
 controls an installed Codex app-server using managed ChatGPT sign-in; its local
-Luna two-turn/resume proof passed. Cursor adapters remain future work. See
-[harness contracts](docs/programmatic-harness.md) and [Codex lifecycle](docs/harness-codex.md).
+Luna two-turn/resume proof passed. The isolated `/harness/cursor` adapter controls local or
+cloud Cursor agents through the optional `@cursor/sdk` peer with an API key you pass in;
+its provider-free tests pass, and its opt-in local live proof passed on 2026-12-06 with
+Composer 2.5 on Apple silicon macOS (the cloud target is not yet exercised live). See
+[harness contracts](docs/programmatic-harness.md), [Codex lifecycle](docs/harness-codex.md)
+and [Cursor lifecycle](docs/harness-cursor.md).
 
 ## HTTP and OpenAPI
 
@@ -122,7 +126,7 @@ claim that every commercial client or deployment host is supported.
 
 ## Generated CLI
 
-The separate `@uppercut-labs/agent-native/cli` runner entrypoint builds help and typed field flags from registry schemas. Calls select `--mode local|remote` explicitly; remote calls also select a configured credential profile and use a bounded HTTP request. Invocations write one `uan.cli-result/v1` JSON envelope to stdout and redacted target/failure diagnostics to stderr. No general-purpose capability CLI executable ships; applications expose that runner with their own registry. The separate experimental `agent-native-site` executable is available since 1.1.0 for reviewed content publication. See [the CLI guide](docs/cli.md) and the installed E05/E12 examples.
+The separate `@uppercut-labs/agent-native/cli` runner entrypoint builds help and typed field flags from registry schemas. Calls select `--mode local|remote` explicitly; remote calls also select a configured credential profile and use a bounded HTTP request. Invocations write one `uan.cli-result/v1` JSON envelope to stdout and redacted target/failure diagnostics to stderr. No general-purpose capability CLI executable ships; applications expose that runner with their own registry. The separate `agent-native-site` executable, available since 1.1.0, previews, applies and restores reviewed public content for a site; it is not a capability CLI or an application retrofit. See [the CLI guide](docs/cli.md) and the installed E05/E12 examples.
 
 ## Diagnostics
 
@@ -159,7 +163,7 @@ official MCP client SDK is pinned for the local protocol fixture only. See [UAN-
 
 ## Status
 
-Version `1.2.0` is published to npm under MIT; the corresponding source builds on [PR #10](https://github.com/uppercut-labs/agent-native/pull/10) rather than the default `main` branch. Stable entry points follow semantic versioning; see [stability](docs/stability.md) and [upgrading from 0.1.x](docs/upgrading-to-1.0.md). UAN-002 local acceptance and limitations are in
+Version `1.3.0` is published to npm under MIT; its source is on the default `main` branch. Every entry point follows semantic versioning; see [stability](docs/stability.md) and [upgrading from 0.1.x](docs/upgrading-to-1.0.md). UAN-002 local acceptance and limitations are in
 [UAN-002 evidence](https://github.com/uppercut-labs/agent-native/blob/main/evidence/UAN-002.md); pinned tool versions and upstream references are in [VERSION-EVIDENCE.md](https://github.com/uppercut-labs/agent-native/blob/main/VERSION-EVIDENCE.md).
 The current init acceptance and limits are in [UAN-009 evidence](docs/evidence/UAN-009-init.md).
 The local trusted-auth and grant acceptance is in [UAN-010 evidence](docs/evidence/UAN-010-auth.md).

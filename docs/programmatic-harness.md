@@ -3,7 +3,8 @@
 The isolated `@uppercut-labs/agent-native/harness` export defines a provider-neutral
 Session -> Turns control plane without runtime dependencies. This initial slice
 includes neutral fake-adapter acceptance, a Node-only loopback MCP bridge and an
-isolated [Codex local adapter](harness-codex.md) with real Luna acceptance.
+isolated [Codex local adapter](harness-codex.md) with real Luna acceptance, and an isolated
+[Cursor adapter](harness-cursor.md) for local and cloud agents with provider-free acceptance.
 Importing the neutral contracts starts no provider or inference.
 
 Harness control and capability execution are sibling planes. Starting an agent

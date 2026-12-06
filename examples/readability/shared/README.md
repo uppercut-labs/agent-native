@@ -18,4 +18,4 @@ Open `/guides/getting-started` for the reference experience and `/llms.txt` for 
 
 Rebuild with `READABILITY_EDITION=original` to reproduce the earlier Meridian departure and retired connector. Then run the default build in the same directory to observe the revised departure, withdrawn connector and unchanged Harbor departure. The Vite production servers use file-first routing and return 404 for an absent mirror. Configure equivalent lookup rules on a static host.
 
-To exercise a package archive, install it in the individual example directory after `npm ci` and before building with `npm install --no-save --package-lock=false /absolute/path/to/candidate.tgz`. The helper uses the installed package's exported planner and CLI. Its source-checkout fallback requires the SDK to have been built in the repository root.
+To exercise a package archive, install it in the individual example directory after `npm ci` and before building with `npm install --no-save /absolute/path/to/candidate.tgz`. The helper uses the installed package's exported planner and CLI. Its source-checkout fallback requires the SDK to have been built in the repository root.

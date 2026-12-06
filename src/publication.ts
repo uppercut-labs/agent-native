@@ -1,4 +1,4 @@
-// Experimental, portable publication API. Planning never writes files or sends requests.
+// Portable publication API. Planning never writes files or sends requests.
 export interface PublicationConfig {
   readonly enabled: boolean;
   readonly siteUrl: string;

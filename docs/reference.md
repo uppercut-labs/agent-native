@@ -3,7 +3,7 @@
 This page is generated from [package.json](../package.json) and the
 [CLI parser](https://github.com/uppercut-labs/agent-native/blob/main/src/cli.ts). Run `node docs-site/reference.mjs` after changing those
 sources. `npm run docs:check` fails if this page drifts. Agent Native
-`1.2.0`. Stable and experimental entry points are listed in [stability](stability.md).
+`1.3.0`. Every entry point and its stability guarantee are listed in [stability](stability.md).
 
 ## Typed package entrypoints
 
@@ -30,6 +30,7 @@ sources. `npm run docs:check` fails if this page drifts. Agent Native
 | `@uppercut-labs/agent-native/mcp-apps` | `./dist/mcp-apps.d.ts` | `./dist/mcp-apps.js` |
 | `@uppercut-labs/agent-native/harness/mcp-bridge` | `./dist/harness-mcp-bridge.d.ts` | `./dist/harness-mcp-bridge.js` |
 | `@uppercut-labs/agent-native/harness/codex` | `./dist/harness-codex.d.ts` | `./dist/harness-codex.js` |
+| `@uppercut-labs/agent-native/harness/cursor` | `./dist/harness-cursor.d.ts` | `./dist/harness-cursor.js` |
 | `@uppercut-labs/agent-native/publication` | `./dist/publication.d.ts` | `./dist/publication.js` |
 | `@uppercut-labs/agent-native/ui` | `./dist/ui.d.ts` | `./dist/ui.js` |
 | `@uppercut-labs/agent-native/ui/react` | `./dist/ui-react.d.ts` | `./dist/ui-react.js` |
@@ -40,7 +41,7 @@ sources. `npm run docs:check` fails if this page drifts. Agent Native
 | `@uppercut-labs/agent-native/ui/styles` | `./dist/ui-styles.d.ts` | `./dist/ui-styles.js` |
 
 The package's optional peers are listed in [installation](installation.md). Import only
-the subpath needed by the application. The experimental [site publication CLI](site-publication.md) operates on approved public content.
+the subpath needed by the application. The [site publication CLI](site-publication.md) operates on approved public content.
 
 ## Application CLI arguments
 

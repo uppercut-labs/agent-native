@@ -1,6 +1,6 @@
 # Next.js App Router
 
-The experimental Next.js integration targets Next 16.3.8 App Router routes on the Node runtime. It
+The Next.js integration targets Next 16.3.8 App Router routes on the Node runtime. It
 does not import Next itself: App Router supplies standard Web `Request` objects, and the adapter
 returns standard `Response` objects from the existing HTTP and official MCP handlers.
 
