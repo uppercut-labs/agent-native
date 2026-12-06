@@ -28,7 +28,7 @@ From 1.0.0, Agent Native follows [semantic versioning](https://semver.org/) for 
 | `@uppercut-labs/agent-native/harness` | Provider-neutral harness contracts |
 | `@uppercut-labs/agent-native/harness/mcp-bridge` | Loopback MCP bridge |
 | `@uppercut-labs/agent-native/harness/codex` | Local Codex app-server adapter |
-| `@uppercut-labs/agent-native/harness/cursor` | Local and cloud Cursor SDK adapter, added after 1.2.0 |
+| `@uppercut-labs/agent-native/harness/cursor` | Local and cloud Cursor SDK adapter (since 1.3.0) |
 | `@uppercut-labs/agent-native/ui` | Bounded A2UI 1.0 custom-catalog state engine, catalog registry and JSONL decoder (since 1.2.0); not full A2UI conformance |
 | `@uppercut-labs/agent-native/ui/patterns` | Review Queue, Parameter Explorer and Media Annotation surface builders (since 1.2.0) |
 | `@uppercut-labs/agent-native/ui/presentation` | Capability-to-view registration for MCP Apps resources (since 1.2.0) |

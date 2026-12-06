@@ -3,7 +3,7 @@
 This page is generated from [package.json](../package.json) and the
 [CLI parser](https://github.com/uppercut-labs/agent-native/blob/main/src/cli.ts). Run `node docs-site/reference.mjs` after changing those
 sources. `npm run docs:check` fails if this page drifts. Agent Native
-`1.2.0`. Every entry point and its stability guarantee are listed in [stability](stability.md).
+`1.3.0`. Every entry point and its stability guarantee are listed in [stability](stability.md).
 
 ## Typed package entrypoints
 
