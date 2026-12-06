@@ -167,6 +167,9 @@ export function createFakeCursorSdk({ onPrompt } = {}) {
           throw new IntegrationNotConnectedError(SENTINEL);
         }
         if (prompt.includes('startup-config')) throw new ConfigurationError(SENTINEL);
+        if (prompt.includes('startup-usage')) {
+          throw new ConfigurationError(SENTINEL, { code: 'usage_limit_exceeded' });
+        }
         if (prompt.includes('startup-retry')) {
           throw new NetworkError(SENTINEL, { isRetryable: true });
         }

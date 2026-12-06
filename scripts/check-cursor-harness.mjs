@@ -11,14 +11,32 @@ import { HarnessError } from '@uppercut-labs/agent-native/harness';
 // the adapter itself never reads the environment. `--sdk-module` swaps in an offline module so
 // this script's own logic can be exercised without a Cursor account.
 const usageText =
-  'Explicit inference opt-in required: CURSOR_API_KEY=... npm run proof:cursor -- --model MODEL';
-const args = process.argv.slice(2);
+  'Explicit inference opt-in required: CURSOR_API_KEY=... npm run proof:cursor -- --model MODEL [--model-param ID=VALUE]...';
+// `--model-param` may repeat. It selects a model variant listed by Cursor.models.list(),
+// for example `--model-param fast=false` for the standard variant of composer-2.5.
+const args = [];
+const modelParams = {};
+let paramsValid = true;
+{
+  const raw = process.argv.slice(2);
+  for (let index = 0; index < raw.length; index += 1) {
+    if (raw[index] !== '--model-param') {
+      args.push(raw[index]);
+      continue;
+    }
+    const match = /^([A-Za-z0-9_.-]{1,64})=([^\s=]{1,128})$/.exec(raw[index + 1] ?? '');
+    index += 1;
+    if (match === null || Object.hasOwn(modelParams, match[1])) paramsValid = false;
+    else modelParams[match[1]] = match[2];
+  }
+}
 const modelFlag = args.indexOf('--model');
 const moduleFlag = args.indexOf('--sdk-module');
 const model = modelFlag === -1 ? undefined : args[modelFlag + 1];
 const sdkModulePath = moduleFlag === -1 ? undefined : args[moduleFlag + 1];
 const expectedLength = 2 + (sdkModulePath === undefined ? 0 : 2);
 if (
+  !paramsValid ||
   args.length !== expectedLength ||
   model === undefined ||
   !/^[A-Za-z0-9._:/-]{1,128}$/.test(model) ||
@@ -42,6 +60,7 @@ if (
     createCursorHarnessAdapter({
       apiKey,
       model,
+      ...(Object.keys(modelParams).length === 0 ? {} : { modelParams }),
       local: { sandbox: true },
       ...(sdk === undefined ? {} : { sdk }),
     });
@@ -85,6 +104,7 @@ if (
       JSON.stringify({
         provider: 'cursor',
         model,
+        model_params: modelParams,
         target: 'local',
         sandbox: true,
         offline_fixture: sdkModulePath !== undefined,

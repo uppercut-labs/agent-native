@@ -774,6 +774,7 @@ readonly mcpServers?: Readonly<Record<string, CursorMcpServer>>;
 export type CursorHarnessOptions = {
 readonly apiKey: string;
 readonly model: string;
+readonly modelParams?: Readonly<Record<string, string>>;
 readonly local?: CursorLocalConfig;
 readonly cloud?: CursorCloudConfig;
 readonly sdk?: CursorSdk;
@@ -807,6 +808,10 @@ export type CursorAgentOptions = {
 apiKey: string;
 model: {
 id: string;
+params?: {
+id: string;
+value: string;
+}[];
 };
 local?: {
 cwd: string;

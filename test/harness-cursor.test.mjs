@@ -103,6 +103,10 @@ test('factory validation requires explicit credentials, model and target configu
     { ...base, apiKey: `${API_KEY} extra` },
     { ...base, model: undefined },
     { ...base, model: 'bad model!' },
+    { ...base, modelParams: {} },
+    { ...base, modelParams: { 'bad id': 'x' } },
+    { ...base, modelParams: { fast: '' } },
+    { ...base, modelParams: { fast: false } },
     { ...base, local: undefined },
     { ...base, local: { sandbox: 'yes' } },
     { ...base, sdk: {} },
@@ -433,6 +437,7 @@ test('a startup failure throws a stable reason while a failed run is a terminal 
       ['startup-limit', 'provider-unavailable'],
       ['startup-fatal', 'provider-failed'],
       ['startup-config', 'invalid-request'],
+      ['startup-usage', 'provider-unavailable'],
       ['startup-busy', 'turn-active'],
       ['startup-plain', 'provider-failed'],
     ];
@@ -444,6 +449,10 @@ test('a startup failure throws a stable reason while a failed run is a terminal 
         return true;
       });
     }
+    await assert.rejects(
+      drain(adapter.runTurn({ session, prompt: 'startup-usage' })),
+      /no usage available/,
+    );
     // The run never started, so the same session still works.
     assert.equal(
       (await drain(adapter.runTurn({ session, prompt: 'first' }))).at(-1).type,
@@ -864,12 +873,46 @@ test('a missing SDK module reports fixed installation guidance and starts nothin
   }
 });
 
+test('Cursor model parameters are forwarded on create and resume, and absent when unset', async () => {
+  const context = await setup({ modelParams: { fast: 'false' } });
+  const plain = await setup();
+  try {
+    const session = await context.adapter.openSession({
+      target: 'local',
+      workspace: context.workspace,
+    });
+    await context.adapter.closeSession({ session });
+    await context.adapter.resumeSession({
+      session,
+      target: 'local',
+      workspace: context.workspace,
+    });
+    assert.deepEqual(context.fake.log.created[0].model, {
+      id: 'fixture-model',
+      params: [{ id: 'fast', value: 'false' }],
+    });
+    assert.deepEqual(context.fake.log.resumed[0].options.model, context.fake.log.created[0].model);
+    await plain.adapter.openSession({ target: 'local', workspace: plain.workspace });
+    assert.deepEqual(plain.fake.log.created[0].model, { id: 'fixture-model' });
+  } finally {
+    await context.cleanup();
+    await plain.cleanup();
+  }
+});
+
 test('the opt-in proof script validates its arguments and runs end to end against an offline module', async () => {
   const script = fileURLToPath(new URL('../scripts/check-cursor-harness.mjs', import.meta.url));
   const fixture = fileURLToPath(new URL('./fixtures/cursor-proof-sdk.mjs', import.meta.url));
   const env = { ...process.env, CURSOR_API_KEY: '' };
   const run = (args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env });
-  for (const args of [[], ['--model'], ['--model', 'bad model'], ['--model', 'composer-2']]) {
+  for (const args of [
+    [],
+    ['--model'],
+    ['--model', 'bad model'],
+    ['--model', 'composer-2'],
+    ['--model', 'fixture-model', '--model-param', 'fast', '--sdk-module', 'x'],
+    ['--model', 'fixture-model', '--model-param', 'fast=false', '--model-param', 'fast=true'],
+  ]) {
     const result = run(args);
     assert.equal(result.status, 2, args.join(' '));
     assert.match(result.stderr, /opt-in required/);
@@ -880,6 +923,7 @@ test('the opt-in proof script validates its arguments and runs end to end agains
   const evidence = JSON.parse(result.stdout);
   assert.equal(evidence.provider, 'cursor');
   assert.equal(evidence.offline_fixture, true);
+  assert.deepEqual(evidence.model_params, {});
   assert.equal(evidence.first_file_verified, true);
   assert.equal(evidence.second_file_verified, true);
   assert.equal(evidence.same_session_resumed, true);
