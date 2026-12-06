@@ -2,16 +2,25 @@
 
 All notable changes will be recorded here.
 
+## 1.3.0 — npm release (December 6, 2026)
+
+- Add `@uppercut-labs/agent-native/harness/cursor`, an adapter for local and cloud Cursor agents built on the Cursor TypeScript SDK. `@cursor/sdk` is an optional peer dependency, the API key comes only from the factory, and a target is available only when its configuration is explicit.
+- Add the opt-in `npm run proof:cursor` two-turn resume proof. Regular checks use a fake SDK module and never launch a real agent.
+- Add the optional `modelParams` option to the Cursor adapter, which selects a model variant such as `{ fast: 'false' }`, and the matching `--model-param` flag to `npm run proof:cursor`. A usage-limit refusal from Cursor now surfaces as `provider-unavailable` with a fixed usage message instead of `invalid-request`. The local two-turn proof passed against Composer 2.5 on Apple silicon macOS.
+- Every entry point is now stable under SemVer, including the browser, framework, init, doctor, publication, harness (Codex and Cursor) and UI entry points. A breaking change to any of them needs a new major version. `npm run check:api` now covers every entry point in the package's `exports` map, and the API baseline grew to match.
+- State plainly in the README and the guides what the 1.1.0 and 1.2.0 entry points do and where they stop, and remove the stale claims that their source was outside the default branch.
+- Install the packed archive into each readability example without dropping that example's lockfile, so the fixture matrix builds with the locked framework toolchain. Nuxt 4.6.4 failed to build its server bundle when Vite resolved to 8.4.1 outside the lock.
+
 ## 1.2.0 — npm release (November 2026)
 
-- Add experimental `@uppercut-labs/agent-native/ui` subpaths: a bounded A2UI 1.0 custom-catalog state engine with a JSONL decoder (`/ui`), review queue, parameter explorer and media annotation builders (`/ui/patterns`), capability-to-view registration for MCP Apps (`/ui/presentation`), a host-mediated action port (`/ui/mcp`), a React renderer for an application-supplied element factory (`/ui/react`), a DOM preview renderer (`/ui/dom`) and light and dark theme styles (`/ui/styles`).
+- Add the `@uppercut-labs/agent-native/ui` subpaths: a bounded A2UI 1.0 custom-catalog state engine with a JSONL decoder (`/ui`), review queue, parameter explorer and media annotation builders (`/ui/patterns`), capability-to-view registration for MCP Apps (`/ui/presentation`), a host-mediated action port (`/ui/mcp`), a React renderer for an application-supplied element factory (`/ui/react`), a DOM preview renderer (`/ui/dom`) and light and dark theme styles (`/ui/styles`).
 - Check the catalog against the official A2UI v1.0 schemas, and type-check and render the React renderer against React 19.
 - Add E13, which serves the three patterns as MCP App views through the existing adapter with protected, idempotent saves. Its views rendered and ran in ChatGPT web and Claude web ([evidence](docs/evidence/ANUI-004-ui-mcp-apps.md)).
 - The stable entry points are unchanged.
 
 ## 1.1.0 — npm release (November 2026)
 
-- Discover native route candidates for private review and publish only approved public content through the experimental `/publication` API and `agent-native-site` executable.
+- Discover native route candidates for private review and publish only approved public content through the `/publication` API and `agent-native-site` executable.
 - Ship framework integrations in eight runnable production examples, covering canonical HTML, Markdown, JSON-LD, withdrawal and real Chromium interaction.
 - Add an installed-archive consumer check and anonymous HTTP conformance checks for the publication workflow.
 
@@ -31,7 +40,7 @@ All notable changes will be recorded here.
 
 ## 1.0.0 - 2026-10-12
 
-The first stable release. [Stability](docs/stability.md) lists the stable and experimental entry points and what counts as a breaking change; [upgrading from 0.1.x](docs/upgrading-to-1.0.md) covers the changes below.
+The first stable release. [Stability](docs/stability.md) lists the entry points and what counts as a breaking change; [upgrading from 0.1.x](docs/upgrading-to-1.0.md) covers the changes below.
 
 - `npm run check:api` guards the declarations of every stable entry point against `api/stable-api.txt`, and CI runs it.
 - **Breaking:** `@uppercut-labs/agent-native/mcp` no longer exports the MCP Apps plumbing (`createMcpHandlerWithAppRegistration`, `McpAppRegistration`, `McpAppResourceDefinition`). Use `@uppercut-labs/agent-native/mcp-apps`.

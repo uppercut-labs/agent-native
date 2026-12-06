@@ -13,6 +13,6 @@ Each project pairs the same Harbor field guide with a distinct application. Star
 | React Router framework mode | Nested framework route modules, server loader, redirect and error response | River line transit stops |
 | Angular | Parameterized prerendering, hydration and lazy checklist | Atlas equipment handbook |
 
-The route and field allowlists are part of each example. Change those to match the adopting application and review them with its access rules. The examples use the shared experimental publication API and the framework integration code in their source. Version pins and lockfiles specify the tested framework and toolchain. Hosted compatibility and results from independent language models require separate evidence.
+The route and field allowlists are part of each example. Change those to match the adopting application and review them with its access rules. The examples use the shared publication API and the framework integration code in their source. Version pins and lockfiles specify the tested framework and toolchain. Hosted compatibility and results from independent language models require separate evidence.
 
 [Runnable source and native test instructions](https://github.com/uppercut-labs/agent-native/blob/feat/site-publication-v1-1/examples/readability/README.md) · [Publication and adoption guide](site-publication.md)

@@ -106,6 +106,7 @@ try {
   );
   assert.deepEqual(manifest.dependencies ?? {}, {});
   for (const dependency of [
+    '@cursor/sdk',
     '@modelcontextprotocol/server',
     '@modelcontextprotocol/ext-apps',
     'astro',
@@ -125,7 +126,7 @@ try {
       process.execPath,
       '--input-type=module',
       '-e',
-      "await import('@uppercut-labs/agent-native'); await import('@uppercut-labs/agent-native/browser'); await import('@uppercut-labs/agent-native/harness'); await import('@uppercut-labs/agent-native/harness/mcp-bridge'); await import('@uppercut-labs/agent-native/harness/codex');",
+      "await import('@uppercut-labs/agent-native'); await import('@uppercut-labs/agent-native/browser'); await import('@uppercut-labs/agent-native/harness'); await import('@uppercut-labs/agent-native/harness/mcp-bridge'); await import('@uppercut-labs/agent-native/harness/codex'); await import('@uppercut-labs/agent-native/harness/cursor');",
     ],
     consumerRoot,
   );
@@ -161,6 +162,12 @@ try {
   const codexSmokePath = path.join(consumerRoot, 'packed-codex-smoke.mjs');
   await copyFile(path.join(repositoryRoot, 'test/fixtures/packed-codex-smoke.mjs'), codexSmokePath);
   run([process.execPath, codexSmokePath], consumerRoot);
+  const cursorSmokePath = path.join(consumerRoot, 'packed-cursor-smoke.mjs');
+  await copyFile(
+    path.join(repositoryRoot, 'test/fixtures/packed-cursor-smoke.mjs'),
+    cursorSmokePath,
+  );
+  run([process.execPath, cursorSmokePath], consumerRoot);
   await copyFile(path.join(repositoryRoot, 'test/fixtures/packed-cli-smoke.mjs'), smokePath);
   function runPackedCli(args, expectedStatus) {
     const started = performance.now();
