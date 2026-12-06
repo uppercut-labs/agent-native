@@ -301,7 +301,7 @@ async function build() {
 
   const intro = `<h1>Typed capabilities for the sites you already run.</h1>
     <p class="lead">Agent Native defines one capability contract and binds it to local, browser, CLI, HTTP, and MCP surfaces.</p>
-    <div class="notice"><strong>Version ${escapeHtml(packageVersion)}.</strong> Install <code>@uppercut-labs/agent-native</code> from npm. <a href="${pageUrl('', 'stability')}">Stability</a> lists the stable and experimental entry points. Evidence pages record exactly which fixtures and hosts were tested; they are not production host certification.</div>
+    <div class="notice"><strong>Version ${escapeHtml(packageVersion)}.</strong> Install <code>@uppercut-labs/agent-native</code> from npm. <a href="${pageUrl('', 'stability')}">Stability</a> lists every entry point and what counts as a breaking change. Evidence pages record exactly which fixtures and hosts were tested; they are not production host certification.</div>
     <div class="cards"><a href="${pageUrl('', 'adopt-existing-site')}"><span>01 / Start</span><strong>Adopt an existing site</strong><span>Bind a real public read and verify a server call.</span></a>
     <a href="${pageUrl('', 'capabilities-and-bindings')}"><span>02 / Model</span><strong>Capabilities and bindings</strong><span>Learn the contract, runtime and authorization boundaries.</span></a>
     <a href="${pageUrl('', 'support-and-limitations')}"><span>03 / Verify</span><strong>Support and limitations</strong><span>See what current fixtures prove and what remains open.</span></a></div>

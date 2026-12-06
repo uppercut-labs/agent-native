@@ -1,14 +1,14 @@
 # Publish public content for reading agents
 
-The experimental `/publication` import and `agent-native-site` executable, published in version 1.1.0, generate a text index, directly readable Markdown mirrors, optional aggregate text and JSON-LD for approved public pages. Your app owns its human HTML, data permissions and cache invalidation.
+The `/publication` import and `agent-native-site` executable, published in version 1.1.0, generate a text index, directly readable Markdown mirrors, optional aggregate text and JSON-LD for approved public pages. Your app owns its human HTML, data permissions and cache invalidation.
 
 [Framework integrations and showcases](readability-frameworks.md)
 
-Install the published package with `npm install @uppercut-labs/agent-native@1.2.0`. The repository examples below are source-checkout workflows for [the 1.1.0 branch](https://github.com/uppercut-labs/agent-native/pull/10); the package includes the publication API and executable but not the runnable example projects.
+Install the published package with `npm install @uppercut-labs/agent-native@1.2.0`. The repository examples below are source-checkout workflows on the `main` branch; the package includes the publication API and executable but not the runnable example projects.
 
 ## Try a source-backed example
 
-Use Node 22+ and a checkout of the 1.1.0 source branch. From the repository root, run the following commands. The example creates a small workshop site in a new working directory with a private manifest, an empty state directory and a separate public output directory.
+Use Node 22+ and a checkout of the `main` branch. From the repository root, run the following commands. The example creates a small workshop site in a new working directory with a private manifest, an empty state directory and a separate public output directory.
 
 ```sh
 npm ci

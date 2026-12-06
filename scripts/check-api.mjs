@@ -2,7 +2,7 @@
 // comments and blank lines, and compares the result with api/stable-api.txt. Run after `npm run build`.
 //   node scripts/check-api.mjs           fails if the stable declarations changed
 //   node scripts/check-api.mjs --update  rewrites the baseline after a reviewed change
-// Stability classes and the compatibility policy are in docs/stability.md.
+// The compatibility policy is in docs/stability.md.
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,19 +10,10 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const baselinePath = path.join(root, 'api', 'stable-api.txt');
 
-export const STABLE_ENTRY_POINTS = [
-  '.',
-  './contracts',
-  './registry',
-  './executor',
-  './composition',
-  './diagnostics',
-  './auth',
-  './schema/zod',
-  './http',
-  './mcp',
-  './cli',
-];
+// Every entry point in the package's exports map is stable, so the list is read from it.
+export const STABLE_ENTRY_POINTS = Object.keys(
+  JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).exports,
+);
 
 /** Removes comments outside string and template literals. */
 export function stripComments(text) {

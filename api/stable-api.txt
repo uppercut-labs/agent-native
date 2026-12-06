@@ -3,20 +3,47 @@
 ## Entry points
 . -> dist/index.d.ts
 ./contracts -> dist/core/contracts.d.ts
+./harness -> dist/harness.d.ts
+./composition -> dist/core/composition.d.ts
 ./registry -> dist/registry.d.ts
 ./executor -> dist/core/executor.d.ts
-./composition -> dist/core/composition.d.ts
-./diagnostics -> dist/core/diagnostics.d.ts
-./auth -> dist/auth.d.ts
-./schema/zod -> dist/adapters/zod.d.ts
-./http -> dist/http.d.ts
-./mcp -> dist/mcp.d.ts
 ./cli -> dist/cli.d.ts
+./http -> dist/http.d.ts
+./schema/zod -> dist/adapters/zod.d.ts
+./diagnostics -> dist/core/diagnostics.d.ts
+./doctor -> dist/doctor.d.ts
+./mcp -> dist/mcp.d.ts
+./browser -> dist/browser.d.ts
+./astro -> dist/astro.d.ts
+./next -> dist/next.d.ts
+./next/browser -> dist/next-browser.d.ts
+./init -> dist/init.d.ts
+./auth -> dist/auth.d.ts
+./mcp-apps -> dist/mcp-apps.d.ts
+./harness/mcp-bridge -> dist/harness-mcp-bridge.d.ts
+./harness/codex -> dist/harness-codex.d.ts
+./harness/cursor -> dist/harness-cursor.d.ts
+./publication -> dist/publication.d.ts
+./ui -> dist/ui.d.ts
+./ui/react -> dist/ui-react.d.ts
+./ui/dom -> dist/ui-dom.d.ts
+./ui/patterns -> dist/ui-patterns.d.ts
+./ui/presentation -> dist/ui-presentation.d.ts
+./ui/mcp -> dist/ui-mcp.d.ts
+./ui/styles -> dist/ui-styles.d.ts
 
 ## dist/adapters/zod.d.ts
 import * as z from 'zod';
 import { type SchemaPort } from '../core/schema.js';
 export declare function fromZod<Schema extends z.ZodType>(schema: Schema): SchemaPort<z.output<Schema>>;
+
+## dist/astro.d.ts
+import type { AstroIntegration } from 'astro';
+export type AgentNativeAstroOptions = {
+readonly browserEntry: string;
+readonly mode?: 'static' | 'on-demand';
+};
+export declare function agentNativeAstro(options: AgentNativeAstroOptions): AstroIntegration;
 
 ## dist/auth.d.ts
 import type { AuthorizationPort, AuthorizationRequest, ExecutionCaller } from './core/executor.js';
@@ -70,6 +97,54 @@ readonly requiredScopes: readonly string[];
 readonly now?: () => number;
 }): Promise<boolean>;
 export declare function createGrantAuthorization(options: GrantAuthorizationOptions): AuthorizationPort;
+
+## dist/browser.d.ts
+import { type CapabilityDefinition } from './core/contracts.js';
+import { type AuthorizationPort, type ExecutionCaller } from './core/executor.js';
+import type { CapabilityRegistry } from './core/registry.js';
+import { type CapabilitySurfaceExposure } from './discovery.js';
+export type WebMcpTool = {
+readonly name: string;
+readonly title?: string;
+readonly description: string;
+readonly inputSchema: Readonly<Record<string, unknown>>;
+readonly annotations?: Readonly<Record<string, boolean>>;
+readonly execute: (input: unknown, options: {
+readonly signal: AbortSignal;
+}) => unknown | Promise<unknown>;
+};
+export interface WebMcpModelContext {
+registerTool(tool: WebMcpTool, options?: {
+readonly signal?: AbortSignal;
+}): Promise<void>;
+}
+export type BrowserDocumentLike = Pick<Document, 'defaultView'> & {
+readonly modelContext?: WebMcpModelContext;
+};
+export type BrowserExecutionContext = {
+readonly caller: ExecutionCaller;
+readonly authorization: AuthorizationPort;
+};
+export type BrowserAdapterOptions = {
+readonly surfaceExposure?: CapabilitySurfaceExposure;
+readonly canExpose?: (definition: CapabilityDefinition<unknown, unknown>) => boolean | Promise<boolean>;
+readonly resolveExecutionContext?: () => BrowserExecutionContext | Promise<BrowserExecutionContext>;
+};
+export type BrowserSkippedTool = {
+readonly capabilityId: string;
+readonly reason: 'no-browser-binding' | 'ambiguous-browser-binding' | 'name-too-long' | 'policy-denied' | 'registration-failed';
+};
+export type BrowserSyncReport = {
+readonly supported: boolean;
+readonly registered: readonly string[];
+readonly skipped: readonly BrowserSkippedTool[];
+};
+export interface BrowserCapabilityAdapter {
+readonly supported: boolean;
+sync(registry: CapabilityRegistry, options?: BrowserAdapterOptions): Promise<BrowserSyncReport>;
+dispose(): void;
+}
+export declare function createBrowserCapabilityAdapter(document: BrowserDocumentLike): BrowserCapabilityAdapter;
 
 ## dist/cli.d.ts
 import { type CapabilityDefinition } from './core/contracts.js';
@@ -458,6 +533,410 @@ export type CapabilityDiscoveryAuthorizer = (definition: CapabilityDefinition<un
 export declare function isDestructiveCapabilityExposed(definition: CapabilityDefinition<unknown, unknown>, surface: CapabilitySurface, exposure?: CapabilitySurfaceExposure): boolean;
 export declare function evaluateCapabilityDiscovery(definition: CapabilityDefinition<unknown, unknown>, surface: CapabilitySurface, exposure?: CapabilitySurfaceExposure, authorize?: CapabilityDiscoveryAuthorizer): Promise<DiscoveryDecision>;
 
+## dist/doctor.d.ts
+import { type DiagnosticStatus } from './core/diagnostics.js';
+import type { CapabilityRegistry } from './core/registry.js';
+import { type CapabilityDiscoveryAuthorizer, type CapabilitySurface, type CapabilitySurfaceExposure } from './discovery.js';
+export type DoctorEvidenceKind = 'configured' | 'generated' | 'reachable' | 'protocol' | 'behavior';
+export type DoctorEvidenceSource = 'unspecified' | 'fixture' | 'mock' | 'real-host';
+export type DoctorFindingStatus = DiagnosticStatus | 'skipped';
+export type DoctorFindingSeverity = 'info' | 'warning' | 'error';
+export type DoctorExitCode = 0 | 1 | 2 | 3;
+export declare const DOCTOR_REPORT_SCHEMA_VERSION = "uan.doctor-report/v1";
+export declare const DOCTOR_REPORT_JSON_SCHEMA: Readonly<{
+$schema: "https://json-schema.org/draft/2020-12/schema";
+type: "object";
+properties: {
+schemaVersion: {
+const: string;
+};
+profile: {
+type: string;
+properties: {
+id: {
+type: string;
+pattern: string;
+};
+selectedCheckIds: {
+type: string;
+minItems: number;
+uniqueItems: boolean;
+items: {
+readonly type: 'string';
+readonly pattern: '^UAN-[0-9]{3}\\.[a-z0-9-]+$';
+};
+};
+requiredCheckIds: {
+type: string;
+uniqueItems: boolean;
+items: {
+readonly type: 'string';
+readonly pattern: '^UAN-[0-9]{3}\\.[a-z0-9-]+$';
+};
+};
+};
+required: string[];
+additionalProperties: boolean;
+};
+findings: {
+type: string;
+items: {
+type: string;
+properties: {
+checkId: {
+readonly type: 'string';
+readonly pattern: '^UAN-[0-9]{3}\\.[a-z0-9-]+$';
+};
+target: {
+type: string;
+minLength: number;
+};
+status: {
+enum: string[];
+};
+severity: {
+enum: string[];
+};
+timestamp: {
+type: string;
+minLength: number;
+};
+required: {
+type: string;
+};
+evidence: {
+type: string;
+properties: {
+kind: {
+enum: string[];
+};
+source: {
+enum: string[];
+};
+location: {
+type: string;
+minLength: number;
+};
+references: {
+type: string;
+items: {
+type: string;
+pattern: string;
+};
+};
+};
+required: string[];
+additionalProperties: boolean;
+};
+explanation: {
+type: string;
+minLength: number;
+};
+nextAction: {
+type: string;
+minLength: number;
+};
+};
+required: string[];
+additionalProperties: boolean;
+};
+};
+exitCode: {
+type: string;
+enum: number[];
+};
+};
+required: string[];
+additionalProperties: false;
+}>;
+export type DoctorEvidence = {
+readonly kind: DoctorEvidenceKind;
+readonly source: DoctorEvidenceSource;
+readonly location: string;
+readonly references: readonly string[];
+};
+export type DoctorFinding = {
+readonly checkId: string;
+readonly target: string;
+readonly status: DoctorFindingStatus;
+readonly severity: DoctorFindingSeverity;
+readonly timestamp: string;
+readonly required: boolean;
+readonly evidence: DoctorEvidence;
+readonly explanation: string;
+readonly nextAction: string;
+};
+export type DoctorCheckResult = {
+readonly status: DoctorFindingStatus;
+readonly evidenceRefs?: readonly string[];
+};
+export type DoctorCheck = {
+readonly checkId: string;
+readonly target: string;
+readonly required: boolean;
+readonly severity: DoctorFindingSeverity;
+readonly evidence: {
+readonly kind: DoctorEvidenceKind;
+readonly source?: DoctorEvidenceSource;
+readonly location: string;
+};
+readonly explanations: Readonly<Record<DoctorFindingStatus, string>>;
+readonly nextAction: string;
+readonly observe: () => DoctorCheckResult | Promise<DoctorCheckResult>;
+};
+export type DoctorReport = {
+readonly schemaVersion: typeof DOCTOR_REPORT_SCHEMA_VERSION;
+readonly profile: DoctorCheckProfile;
+readonly findings: readonly DoctorFinding[];
+readonly exitCode: Exclude<DoctorExitCode, 2>;
+};
+export type DoctorCheckProfile = {
+readonly id: string;
+readonly selectedCheckIds: readonly string[];
+readonly requiredCheckIds: readonly string[];
+};
+export type DoctorRunOptions = {
+readonly now?: () => Date;
+readonly profile?: DoctorCheckProfile;
+};
+export type RegistryInspection = {
+readonly definitions: readonly {
+readonly id: string;
+readonly description: string;
+readonly risk: 'read' | 'write' | 'destructive';
+readonly access: {
+readonly kind: 'public';
+} | {
+readonly kind: 'protected';
+readonly scopes: readonly string[];
+};
+}[];
+readonly bindings: readonly {
+readonly id: string;
+readonly capabilityId: string;
+readonly targets: readonly ('browser' | 'server' | 'local')[];
+}[];
+};
+export type AuthorizedCapability = RegistryInspection['definitions'][number] & {
+readonly bindingIds: readonly string[];
+};
+export type AuthorizedCapabilityListOptions = {
+readonly surface: CapabilitySurface;
+readonly exposure?: CapabilitySurfaceExposure;
+readonly authorize?: CapabilityDiscoveryAuthorizer;
+};
+export declare class DoctorUsageError extends TypeError {
+readonly exitCode: 2;
+constructor(message: string);
+}
+export declare function doctorExitCode(findings: readonly DoctorFinding[]): Exclude<DoctorExitCode, 2>;
+export declare function runDoctor(checks: readonly DoctorCheck[], options?: DoctorRunOptions): Promise<DoctorReport>;
+export declare function inspectCapabilityRegistry(registry: CapabilityRegistry): RegistryInspection;
+export declare function listAuthorizedCapabilities(registry: CapabilityRegistry, options: AuthorizedCapabilityListOptions): Promise<readonly AuthorizedCapability[]>;
+
+## dist/harness-codex.d.ts
+import { HarnessError, type HarnessFailureReason, type ProgrammaticHarnessAdapter } from './harness.js';
+export type CodexHarnessOptions = {
+readonly model: string;
+readonly effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+readonly executable?: string;
+readonly executableArgs?: readonly string[];
+readonly sandbox?: 'read-only' | 'workspace-write';
+readonly requestTimeoutMs?: number;
+readonly turnTimeoutMs?: number;
+readonly shutdownTimeoutMs?: number;
+};
+export declare class CodexHarnessError extends HarnessError {
+constructor(reason: HarnessFailureReason);
+}
+export declare function createCodexHarnessAdapter(input: CodexHarnessOptions): ProgrammaticHarnessAdapter;
+
+## dist/harness-cursor.d.ts
+import { HarnessError, type HarnessFailureReason, type ProgrammaticHarnessAdapter } from './harness.js';
+export type CursorMcpServer = {
+readonly type?: 'http' | 'sse';
+readonly url: string;
+readonly headers?: Readonly<Record<string, string>>;
+};
+export type CursorLocalConfig = {
+readonly sandbox?: boolean;
+readonly mcpServers?: Readonly<Record<string, CursorMcpServer>>;
+};
+export type CursorCloudConfig = {
+readonly repository: {
+readonly url: string;
+readonly startingRef: string;
+};
+readonly autoCreatePR?: boolean;
+readonly skipReviewerRequest?: boolean;
+readonly mcpServers?: Readonly<Record<string, CursorMcpServer>>;
+};
+export type CursorHarnessOptions = {
+readonly apiKey: string;
+readonly model: string;
+readonly local?: CursorLocalConfig;
+readonly cloud?: CursorCloudConfig;
+readonly sdk?: CursorSdk;
+readonly requestTimeoutMs?: number;
+readonly turnTimeoutMs?: number;
+readonly shutdownTimeoutMs?: number;
+};
+type ErrorClass = abstract new (...args: never[]) => Error;
+export type CursorRunResult = {
+readonly status: string;
+readonly error?: {
+readonly code?: string;
+};
+readonly usage?: {
+readonly totalTokens?: number;
+};
+};
+export type CursorRun = {
+readonly id: string;
+supports(operation: 'stream' | 'wait' | 'cancel' | 'conversation'): boolean;
+stream(): AsyncIterable<unknown>;
+wait(): Promise<CursorRunResult>;
+cancel(): Promise<void>;
+};
+export type CursorAgent = {
+readonly agentId: string;
+send(message: string): Promise<CursorRun>;
+[Symbol.asyncDispose](): Promise<void>;
+};
+export type CursorAgentOptions = {
+apiKey: string;
+model: {
+id: string;
+};
+local?: {
+cwd: string;
+settingSources: never[];
+sandboxOptions: {
+enabled: boolean;
+};
+};
+cloud?: {
+repos: {
+url: string;
+startingRef: string;
+}[];
+autoCreatePR: boolean;
+skipReviewerRequest: boolean;
+};
+mcpServers?: Record<string, {
+type?: 'http' | 'sse';
+url: string;
+headers?: Record<string, string>;
+}>;
+};
+export type CursorSdk = {
+readonly Agent: {
+create(options: CursorAgentOptions): Promise<CursorAgent> | CursorAgent;
+resume(agentId: string, options: CursorAgentOptions): Promise<CursorAgent> | CursorAgent;
+};
+readonly CursorAgentError?: ErrorClass;
+readonly AuthenticationError?: ErrorClass;
+readonly RateLimitError?: ErrorClass;
+readonly ConfigurationError?: ErrorClass;
+readonly IntegrationNotConnectedError?: ErrorClass;
+readonly NetworkError?: ErrorClass;
+readonly AgentBusyError?: ErrorClass;
+readonly AgentNotFoundError?: ErrorClass;
+readonly UnsupportedRunOperationError?: ErrorClass;
+};
+export declare class CursorHarnessError extends HarnessError {
+constructor(reason: HarnessFailureReason, guidance?: string);
+}
+export declare function createCursorHarnessAdapter(input: CursorHarnessOptions): ProgrammaticHarnessAdapter;
+export {};
+
+## dist/harness-mcp-bridge.d.ts
+export type HarnessMcpBridgeOptions = {
+readonly handler: (request: Request) => Promise<Response>;
+readonly host?: '127.0.0.1';
+readonly port?: number;
+readonly maxRequestBytes?: number;
+readonly deadlineMs?: number;
+};
+export interface HarnessMcpBridge {
+readonly url: string;
+close(): Promise<void>;
+}
+export declare function startHarnessMcpBridge(options: HarnessMcpBridgeOptions): Promise<HarnessMcpBridge>;
+
+## dist/harness.d.ts
+export type HarnessTarget = 'local' | 'cloud';
+export type HarnessFeature = 'resume' | 'cancel' | 'usage' | 'mcp';
+export type HarnessDescriptor = {
+readonly provider: string;
+readonly targets: readonly HarnessTarget[];
+readonly features: readonly HarnessFeature[];
+};
+export type HarnessSessionRef = {
+readonly provider: string;
+readonly sessionId: string;
+readonly target: HarnessTarget;
+};
+export type OpenHarnessSessionRequest = {
+readonly target: 'local';
+readonly workspace: string;
+} | {
+readonly target: 'cloud';
+};
+export type ResumeHarnessSessionRequest = OpenHarnessSessionRequest & {
+readonly session: HarnessSessionRef;
+};
+export type RunHarnessTurnRequest = {
+readonly session: HarnessSessionRef;
+readonly prompt: string;
+};
+export type CancelHarnessTurnRequest = {
+readonly session: HarnessSessionRef;
+readonly turnId: string;
+};
+export type CloseHarnessSessionRequest = {
+readonly session: HarnessSessionRef;
+};
+export type HarnessFailureReason = 'unsupported-target' | 'unsupported-feature' | 'invalid-request' | 'authentication-required' | 'provider-unavailable' | 'session-not-found' | 'session-closed' | 'turn-not-found' | 'turn-active' | 'timeout' | 'provider-failed';
+export declare class HarnessError extends Error {
+readonly reason: HarnessFailureReason;
+constructor(reason: HarnessFailureReason);
+}
+type HarnessTurnEventRef = {
+readonly session: HarnessSessionRef;
+readonly turnId: string;
+};
+export type HarnessStatusEvent = HarnessTurnEventRef & {
+readonly type: 'progress' | 'tool';
+readonly message: string;
+};
+export type HarnessEvent = {
+readonly type: 'session-started';
+readonly session: HarnessSessionRef;
+} | (HarnessTurnEventRef & {
+readonly type: 'turn-started' | 'completed' | 'cancelled';
+}) | HarnessStatusEvent | (HarnessTurnEventRef & {
+readonly type: 'usage';
+readonly unit: 'tokens' | 'requests';
+readonly quantity: number;
+}) | (HarnessTurnEventRef & {
+readonly type: 'failed';
+readonly reason: HarnessFailureReason;
+});
+export interface ProgrammaticHarnessAdapter {
+describe(): Promise<HarnessDescriptor>;
+openSession(request: OpenHarnessSessionRequest): Promise<HarnessSessionRef>;
+resumeSession(request: ResumeHarnessSessionRequest): Promise<HarnessSessionRef>;
+runTurn(request: RunHarnessTurnRequest): AsyncIterable<HarnessEvent>;
+cancelTurn(request: CancelHarnessTurnRequest): Promise<void>;
+closeSession(request: CloseHarnessSessionRequest): Promise<void>;
+}
+export declare function assertHarnessSupport(descriptor: HarnessDescriptor, target: HarnessTarget, feature?: HarnessFeature): void;
+export declare const HARNESS_STATUS_MESSAGE_LIMIT: 240;
+export declare function createHarnessStatusEvent(event: HarnessStatusEvent): HarnessStatusEvent;
+export declare function createHarnessEvent(event: HarnessEvent): HarnessEvent;
+export {};
+
 ## dist/http.d.ts
 import { type CapabilityDefinition } from './core/contracts.js';
 import type { AuthorizationPort, ExecutionCaller } from './core/executor.js';
@@ -495,6 +974,89 @@ export { bindCapability, CapabilityRegistryError, createCapabilityRegistry, } fr
 export type { SchemaPort } from './core/schema.js';
 export type { CapabilityDiscoveryAuthorizer, CapabilitySurface, CapabilitySurfaceExposure, DiscoveryDecision, DiscoveryDenialReason, } from './discovery.js';
 export { evaluateCapabilityDiscovery, isDestructiveCapabilityExposed } from './discovery.js';
+
+## dist/init.d.ts
+export declare const INIT_PLAN_VERSION: 'uan.init-plan/v1';
+export declare const INIT_OWNERSHIP_VERSION: 'uan.init-ownership/v1';
+export type InitFramework = 'astro' | 'next' | 'unknown';
+export type InitRendering = 'static' | 'on-demand' | 'server' | 'unknown';
+export type InitPackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun' | 'unknown';
+export type InitHosting = 'browser-only' | 'cloudflare' | 'vercel' | 'netlify' | 'unknown';
+export type InitRouteMode = 'sidecar' | 'same-origin';
+export type InitOverrides = {
+readonly appRoot?: string;
+readonly framework?: InitFramework;
+readonly hosting?: InitHosting;
+readonly packageManager?: Exclude<InitPackageManager, 'unknown'>;
+};
+export type InitDetection = {
+readonly projectRoot: string;
+readonly applicationRoot: string | null;
+readonly astroConfigPath: string | null;
+readonly astroConfigSha256: string | null;
+readonly framework: InitFramework;
+readonly rendering: InitRendering;
+readonly serverAdapter: boolean;
+readonly onDemandRoutes: readonly string[];
+readonly staticProtocolFiles: readonly string[];
+readonly packageManager: InitPackageManager;
+readonly hosting: InitHosting;
+readonly hostingConfig: string | null;
+readonly routeConflict: boolean;
+readonly evidence: readonly string[];
+readonly unresolved: readonly string[];
+};
+export type InitPlan = {
+readonly schemaVersion: typeof INIT_PLAN_VERSION;
+readonly detection: InitDetection;
+readonly proposedFiles: readonly string[];
+readonly dependencyChanges: readonly {
+readonly name: string;
+readonly action: 'add-after-release';
+readonly reason: string;
+}[];
+readonly manualIntegration: string | null;
+readonly conflicts: readonly string[];
+readonly planDigest: string;
+readonly alreadyInitialized: boolean;
+readonly selectedChoices: InitChoices | null;
+readonly detectionOverrides: InitOverrides;
+};
+export type InitChoices = {
+readonly hosting: Exclude<InitHosting, 'unknown'>;
+readonly sidecarOrigin?: string;
+readonly routeMode?: InitRouteMode;
+};
+export type InitApplyResult = {
+readonly status: 'applied' | 'no-op';
+readonly ownedFiles: readonly string[];
+readonly planDigest: string;
+};
+export type InitRestoreResult = {
+readonly status: 'restored' | 'no-op' | 'conflict';
+readonly removed: readonly string[];
+readonly conflicts: readonly string[];
+};
+export declare function detectExistingProject(projectRoot: string, overrides?: InitOverrides): Promise<InitDetection>;
+export declare function createInitPlan(projectRoot: string, overrides?: InitOverrides, selectedChoices?: InitChoices | null): Promise<InitPlan>;
+export declare function applyInitPlan(projectRoot: string, plan: InitPlan, choices: InitChoices, options: {
+readonly approved: boolean;
+readonly failAfterWrites?: number;
+readonly beforeTargetWrite?: (relativePath: string) => Promise<void>;
+}): Promise<InitApplyResult>;
+export declare function restoreInit(projectRoot: string, options?: {
+readonly beforeTargetRestore?: (relativePath: string) => Promise<void>;
+}): Promise<InitRestoreResult>;
+
+## dist/mcp-apps.d.ts
+import type { CapabilityRegistry } from './core/registry.js';
+import { type McpAdapterOptions, type McpAppResourceDefinition } from './mcp-core.js';
+export type McpAppResource = McpAppResourceDefinition;
+export type McpAppsOptions = McpAdapterOptions & {
+readonly resources: readonly McpAppResource[];
+};
+export declare function validateMcpAppResources(registry: CapabilityRegistry, resources: readonly McpAppResource[]): readonly McpAppResource[];
+export declare function createMcpAppsHandler(registry: CapabilityRegistry, options: McpAppsOptions): (request: Request) => Promise<Response>;
 
 ## dist/mcp-core.d.ts
 import { type AuthInfo, type CallToolResult, McpServer, type OAuthTokenVerifier, type StandardSchemaWithJSON, type ToolAnnotations } from '@modelcontextprotocol/server';
@@ -561,6 +1123,458 @@ export {};
 export type { McpAdapterOptions, McpExecutionContext, McpToolFailure, McpToolFailureReason, } from './mcp-core.js';
 export { createMcpHandler, mcpToolName } from './mcp-core.js';
 
+## dist/next-browser.d.ts
+import { type BrowserAdapterOptions, type BrowserDocumentLike, type BrowserSyncReport } from './browser.js';
+import type { CapabilityRegistry } from './core/registry.js';
+export interface NextBrowserBootstrap {
+readonly supported: boolean;
+sync(): Promise<BrowserSyncReport>;
+dispose(): void;
+}
+export declare function createNextBrowserBootstrap(document: BrowserDocumentLike, registry: CapabilityRegistry, options?: BrowserAdapterOptions): NextBrowserBootstrap;
+
+## dist/next.d.ts
+import type { CapabilityRegistry } from './core/registry.js';
+import { type HttpAdapterOptions } from './http.js';
+import { type McpAdapterOptions } from './mcp.js';
+export type NextRouteHandler = (request: Request) => Promise<Response>;
+export type NextRouteHandlers = {
+readonly GET: NextRouteHandler;
+readonly POST: NextRouteHandler;
+readonly DELETE: NextRouteHandler;
+readonly HEAD: NextRouteHandler;
+readonly OPTIONS: NextRouteHandler;
+readonly PATCH: NextRouteHandler;
+readonly PUT: NextRouteHandler;
+};
+export declare function createNextHttpRoute(registry: CapabilityRegistry, options?: HttpAdapterOptions): NextRouteHandlers;
+export declare function createNextMcpRoute(registry: CapabilityRegistry, options?: McpAdapterOptions): NextRouteHandlers;
+
+## dist/publication.d.ts
+export interface PublicationConfig {
+readonly enabled: boolean;
+readonly siteUrl: string;
+readonly title: string;
+readonly description: string;
+readonly full?: boolean;
+readonly maxFullBytes?: number;
+readonly excludedRoutes?: readonly string[];
+readonly protocols?: readonly PublicationProtocol[];
+}
+export interface PublicationProtocol {
+readonly url: string;
+readonly protocol: string;
+readonly required?: boolean;
+}
+export interface PublicationFact {
+readonly label: string;
+readonly value: string;
+}
+export interface PublicationCandidate {
+readonly id: string;
+readonly revision: string;
+readonly route: string;
+readonly visibility: 'public' | 'private' | 'draft' | 'authenticated' | 'personalized' | 'unknown';
+readonly title?: string;
+readonly markdown?: string;
+readonly locale?: string;
+readonly category?: string;
+readonly structuredType?: 'WebPage' | 'Article';
+readonly links?: readonly string[];
+readonly facts?: readonly PublicationFact[];
+}
+export interface PublicationEntry {
+readonly sourceId: string;
+readonly revision: string;
+readonly status: 'included' | 'excluded';
+readonly reason?: string;
+readonly canonical?: string;
+readonly mirror?: string;
+readonly structuredData?: string;
+readonly locale?: string;
+}
+export interface PublicationAsset {
+readonly path: string;
+readonly mediaType: string;
+readonly content: string;
+readonly digest: string;
+}
+export interface PublicationDiagnostic {
+readonly code: string;
+readonly severity: 'error' | 'warning';
+readonly message: string;
+readonly sourceId?: string;
+}
+export interface PublicationPlan {
+readonly schemaVersion: 1;
+readonly digest: string;
+readonly manifest: {
+readonly entries: readonly PublicationEntry[];
+};
+readonly assets: readonly PublicationAsset[];
+readonly diagnostics: readonly PublicationDiagnostic[];
+}
+export interface PublicationOptions {
+readonly verifyProtocol?: (declaration: PublicationProtocol) => Promise<boolean>;
+}
+export declare function digestText(text: string): Promise<string>;
+export declare function safePublicationPath(path: string): boolean;
+export declare function planPublication(config: PublicationConfig, candidates: readonly PublicationCandidate[], options?: PublicationOptions): Promise<PublicationPlan>;
+export declare function acceptsMarkdown(accept: string | null | undefined): boolean;
+export declare function markdownMirrors(pages: readonly {
+readonly canonical?: string;
+readonly mirror?: string | null;
+}[]): Record<string, string>;
+export interface MarkdownNegotiation {
+readonly mirror: string | null;
+readonly vary: boolean;
+}
+export declare function negotiateMarkdown(request: {
+readonly method?: string | undefined;
+readonly pathname: string;
+readonly accept?: string | null | undefined;
+}, mirrors: Readonly<Record<string, string>>): MarkdownNegotiation;
+export declare function addVary(current: unknown, token?: string): string;
+interface NodeLikeRequest {
+readonly method?: string;
+readonly url?: string;
+readonly headers: Readonly<Record<string, string | readonly string[] | undefined>>;
+}
+interface NodeLikeResponse {
+statusCode: number;
+setHeader(name: string, value: string): unknown;
+getHeader(name: string): unknown;
+end(body?: string | Uint8Array): unknown;
+}
+export declare function markdownNegotiationHandler(mirrors: Readonly<Record<string, string>>, read: (mirrorPath: string) => Promise<string | Uint8Array | null | undefined>): (req: NodeLikeRequest, res: NodeLikeResponse, next: (error?: unknown) => void) => void;
+export {};
+
 ## dist/registry.d.ts
 export { CapabilityRegistryError, bindCapability, createCapabilityRegistry, } from './core/registry.js';
 export type { BindingExecutionContext, CapabilityBinding, CapabilityBindingOptions, CapabilityRegistry, ExecutionSignal, RegistryErrorKind, RuntimeTarget, } from './core/registry.js';
+
+## dist/ui-dom.d.ts
+import type { RendererOptions } from './ui-react.js';
+import type { UiStore } from './ui/store.js';
+type VNode = {
+readonly tag: string;
+readonly props: Readonly<Record<string, unknown>>;
+readonly children: readonly VChild[];
+};
+type VChild = VNode | string;
+export type DomMountOptions = Omit<RendererOptions<VNode>, 'onViewChange' | 'seekMedia'> & {
+readonly injectStyles?: boolean;
+};
+export declare function mountDomSurface(container: HTMLElement, store: UiStore, surfaceId: string, options?: DomMountOptions): () => void;
+export {};
+
+## dist/ui-mcp.d.ts
+import type { ActionOutcome, ActionPort, ActionRequest, Json, JsonObject } from './ui/types.js';
+import type { UiStore } from './ui/store.js';
+import type { PresentationValue } from './ui-presentation.js';
+export interface McpAppBridge {
+callServerTool(request: {
+readonly name: string;
+readonly arguments: Record<string, unknown>;
+}): Promise<unknown>;
+}
+export type McpActionMapping = {
+readonly capabilityId: string;
+readonly toolName: string;
+readonly risk: 'read' | 'write' | 'destructive';
+readonly arguments: (request: ActionRequest) => JsonObject;
+readonly decode: (result: unknown) => ActionOutcome;
+};
+export declare function createMcpActionPort(bridge: McpAppBridge, mappings: readonly McpActionMapping[]): ActionPort;
+export type PresentationResult = PresentationValue;
+export declare function presentationResult(summary: string, data: Json, a2ui: readonly JsonObject[]): {
+readonly content: readonly {
+readonly type: 'text';
+readonly text: string;
+}[];
+readonly structuredContent: {
+readonly result: PresentationResult;
+};
+};
+export declare function receiveToolResult(store: UiStore, result: unknown, project?: (canonicalResult: Json) => readonly JsonObject[]): readonly string[];
+export declare function selectionContext(store: UiStore, id: string, allowedPaths: readonly string[]): JsonObject;
+
+## dist/ui-patterns.d.ts
+import type { JsonObject } from './ui/types.js';
+export type ReviewRecord = {
+readonly id: string;
+readonly title: string;
+readonly category: string;
+readonly before: string;
+readonly draft: string;
+};
+export declare function reviewQueue(records: readonly ReviewRecord[], actionName?: string, surfaceId?: string): JsonObject;
+export declare function parameterExplorer(surfaceId?: string): JsonObject;
+export type TranscriptLine = {
+readonly id: string;
+readonly start: number;
+readonly text: string;
+};
+export type MediaSource = {
+readonly kind: 'audio' | 'video';
+readonly source: string;
+readonly duration: number;
+readonly lines: readonly TranscriptLine[];
+};
+export declare function mediaAnnotation(media: MediaSource, actionName?: string, surfaceId?: string): JsonObject;
+export declare function validReviewInput(context: JsonObject): boolean;
+export declare function validAnnotationInput(context: JsonObject): boolean;
+
+## dist/ui-presentation.d.ts
+import type { Json, JsonObject } from './ui/types.js';
+export type CapabilityPresentation = {
+readonly capabilityId: string;
+readonly catalogId: string;
+readonly resourceUri: string;
+readonly name: string;
+};
+export type UiResource = {
+readonly capabilityId: string;
+readonly uri: string;
+readonly name: string;
+readonly html: string;
+};
+export declare class PresentationRegistry {
+private readonly entries;
+constructor(knownCapabilityIds: readonly string[], presentations: readonly CapabilityPresentation[]);
+get(capabilityId: string): CapabilityPresentation | undefined;
+resources(htmlFor: (presentation: CapabilityPresentation) => string): readonly UiResource[];
+}
+export type PresentationValue = {
+readonly summary: string;
+readonly data: Json;
+readonly a2ui: readonly JsonObject[];
+};
+export declare function presentationValue(summary: string, data: Json, a2ui: readonly JsonObject[]): PresentationValue;
+
+## dist/ui-react.d.ts
+import type { Component } from './ui/types.js';
+import type { UiStore } from './ui/store.js';
+export type ElementFactory<Element> = (tag: string, props: Readonly<Record<string, unknown>> | null, ...children: readonly (Element | string | number | null | false)[]) => Element;
+export type RenderContext<Element> = {
+readonly component: Component;
+readonly surfaceId: string;
+readonly store: UiStore;
+readonly h: ElementFactory<Element>;
+readonly renderChild: (id: string) => Element;
+};
+export type CustomRenderer<Element> = {
+readonly catalogId: string;
+readonly component: string;
+readonly render: (context: RenderContext<Element>) => Element;
+};
+export type RendererOptions<Element> = {
+readonly mediaSources?: Readonly<Record<string, string>>;
+readonly seekMedia?: (surfaceId: string, componentId: string, seconds: number) => void;
+readonly onViewChange?: () => void;
+readonly custom?: readonly CustomRenderer<Element>[];
+};
+export type ReactRenderer<Element> = {
+readonly render: (store: UiStore, surfaceId: string) => Element;
+readonly dispose: () => void;
+};
+export declare function mediaElementId(surfaceId: string, componentId: string): string;
+export declare function createReactRenderer<Element>(h: ElementFactory<Element>, options?: RendererOptions<Element>): ReactRenderer<Element>;
+
+## dist/ui-styles.d.ts
+export declare const uiStyles: string;
+
+## dist/ui.d.ts
+export type * from './ui/types.js';
+export { UI_CATALOG_ID, DEFAULT_COMPONENTS, CatalogRegistry, defaultCatalog, } from './ui/catalog.js';
+export { UiStore } from './ui/store.js';
+export type { StoreOptions } from './ui/store.js';
+export { JsonlDecoder } from './ui/stream.js';
+
+## dist/ui/catalog.d.ts
+import type { Catalog, Component, ComponentDefinition, FunctionDefinition, JsonObject } from './types.js';
+export declare const UI_CATALOG_ID: string;
+export declare function dynamic(value: unknown): boolean;
+export declare const DEFAULT_COMPONENTS: readonly ComponentDefinition[];
+export declare function defaultCatalog(): Catalog;
+export declare class CatalogRegistry {
+private readonly catalogs;
+constructor(catalogs: readonly Catalog[]);
+describe(): JsonObject;
+has(id: string): boolean;
+ids(): readonly string[];
+definition(catalogId: string, componentName: string): ComponentDefinition | undefined;
+function(catalogId: string, name: string): FunctionDefinition | undefined;
+validate(component: unknown, defaultId: string): component is Component;
+private callsRegistered;
+children(component: Component, defaultId: string): readonly string[];
+}
+
+## dist/ui/store.d.ts
+import type { ActionDefinition, ActionOutcome, ActionPort, ActionReceipt, ApplyResult, Json, JsonObject, SurfaceSnapshot, UiLimits } from './types.js';
+import { CatalogRegistry } from './catalog.js';
+export type StoreOptions = {
+readonly catalogs?: CatalogRegistry;
+readonly actions?: readonly ActionDefinition[];
+readonly actionPort?: ActionPort;
+readonly limits?: Partial<UiLimits>;
+readonly requestId?: () => string;
+};
+export declare class UiStore {
+readonly catalogs: CatalogRegistry;
+readonly limits: UiLimits;
+private readonly surfaces;
+private readonly actions;
+private readonly listeners;
+private readonly options;
+private sequence;
+private generation;
+private version;
+constructor(options?: StoreOptions);
+subscribe(listener: () => void): () => void;
+getVersion(): number;
+ids(): readonly string[];
+private notify;
+snapshot(id: string): SurfaceSnapshot | undefined;
+data(id: string): JsonObject;
+read(id: string, path: string): Json | undefined;
+edit(id: string, path: string, value: unknown): void;
+discard(id: string, path?: string): void;
+keepDraft(id: string, path: string): void;
+private validateComponents;
+apply(input: unknown): ApplyResult;
+resolve(id: string, value: Json | undefined, catalogId?: string, depth?: number): Json | undefined;
+private resolveObject;
+private callRendererFunction;
+actionAvailable(name: string): boolean;
+dispatch(id: string, componentId: string): Promise<ActionOutcome>;
+reconcile(id: string, actionName: string, requestId: string, outcome: ActionReceipt['kind'], message: string): void;
+}
+
+## dist/ui/stream.d.ts
+import type { ApplyResult } from './types.js';
+import type { UiStore } from './store.js';
+export declare class JsonlDecoder {
+private readonly store;
+private buffer;
+private stopped;
+constructor(store: UiStore);
+push(chunk: string): readonly ApplyResult[];
+private frame;
+finish(): readonly ApplyResult[];
+}
+
+## dist/ui/types.d.ts
+export type Json = null | boolean | number | string | readonly Json[] | JsonObject;
+export type JsonObject = {
+readonly [key: string]: Json;
+};
+export type DataBinding = {
+readonly '@path': string;
+};
+export type FunctionCall = {
+readonly '@call': string;
+readonly catalogId?: string;
+readonly args?: JsonObject;
+};
+export type Component = JsonObject & {
+readonly id: string;
+readonly component: string;
+};
+export type UiAction = {
+readonly name: string;
+readonly surfaceId: string;
+readonly sourceComponentId: string;
+readonly timestamp: string;
+readonly context: JsonObject;
+};
+export type ActionRequest = {
+readonly kind: 'capability-action';
+readonly requestId: string;
+readonly capabilityId: string;
+readonly surfaceId: string;
+readonly revision: number;
+readonly action: UiAction;
+};
+export type ActionOutcome = {
+readonly kind: 'success';
+readonly value: Json;
+readonly messages?: readonly JsonObject[];
+} | {
+readonly kind: 'denied';
+readonly message: string;
+} | {
+readonly kind: 'error';
+readonly message: string;
+} | {
+readonly kind: 'uncertain';
+readonly message: string;
+};
+export type ActionReceipt = {
+readonly requestId: string;
+readonly kind: 'pending' | 'success' | 'denied' | 'error' | 'uncertain';
+readonly message: string;
+};
+export interface ActionPort {
+execute(request: ActionRequest): Promise<ActionOutcome>;
+}
+export type ActionDefinition = {
+readonly name: string;
+readonly capabilityId: string;
+readonly risk: 'read' | 'write' | 'destructive';
+readonly validate: (context: JsonObject) => boolean;
+};
+export type FunctionDefinition = {
+readonly name: string;
+readonly allowedCallers: 'rendererOnly' | 'agentOnly' | 'rendererOrAgent';
+readonly requiresUserActivation?: boolean;
+readonly validate: (args: JsonObject) => boolean;
+readonly evaluate: (args: JsonObject) => Json;
+};
+export type ComponentDefinition = {
+readonly name: string;
+readonly properties: readonly string[];
+readonly required?: readonly string[];
+readonly childFields?: readonly string[];
+readonly validate: (component: Component) => boolean;
+};
+export type Catalog = {
+readonly id: string;
+readonly components: readonly ComponentDefinition[];
+readonly functions?: readonly FunctionDefinition[];
+};
+export type Draft = {
+readonly path: string;
+readonly value: Json;
+readonly baseValue: Json | undefined;
+readonly conflicted: boolean;
+};
+export type SurfaceSnapshot = {
+readonly id: string;
+readonly catalogId: string;
+readonly revision: number;
+readonly components: ReadonlyMap<string, Component>;
+readonly data: JsonObject;
+readonly drafts: ReadonlyMap<string, Draft>;
+readonly receipts: ReadonlyMap<string, ActionReceipt>;
+readonly sendDataModel: boolean;
+};
+export type UiIssue = {
+readonly kind: 'invalid-message' | 'unsupported' | 'integrity' | 'limit' | 'invalid-action';
+readonly message: string;
+};
+export type ApplyResult = {
+readonly kind: 'applied';
+readonly surfaceId?: string;
+readonly response?: JsonObject;
+} | {
+readonly kind: 'rejected';
+readonly issue: UiIssue;
+};
+export type UiLimits = {
+readonly maxMessageBytes: number;
+readonly maxComponents: number;
+readonly maxSurfaces: number;
+readonly maxDepth: number;
+readonly maxDataBytes: number;
+};

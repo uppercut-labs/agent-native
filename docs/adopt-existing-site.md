@@ -44,7 +44,7 @@ connect the transport to your actual mounted MCP URL, list tools, and call the e
 capability with its schema-valid input. For Next, also install `server-only@0.0.1` and
 follow the [authorized route example](next.md).
 
-No general `agent-native` or `agent-native init` executable ships. Since 1.1.0 it provides a separate experimental [`agent-native-site` publication CLI](site-publication.md), but it does not automatically make application functions available to agents. The `@uppercut-labs/agent-native/init` import is an experimental, narrowly recognized programmatic Astro static retrofit; it does **not** automatically discover your business functions, publish a Worker or install a global `init` command. See [installation](installation.md) and [Astro init details](getting-started.md).
+No general `agent-native` or `agent-native init` executable ships. Since 1.1.0 it provides a separate [`agent-native-site` publication CLI](site-publication.md), but it does not automatically make application functions available to agents. The `@uppercut-labs/agent-native/init` import is a narrowly recognized programmatic Astro static retrofit; it does **not** automatically discover your business functions, publish a Worker or install a global `init` command. See [installation](installation.md) and [Astro init details](getting-started.md).
 
 ## 3. Define and bind your **existing** function
 
