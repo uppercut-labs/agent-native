@@ -79,6 +79,7 @@ The root, contracts, composition, registry, executor, browser, HTTP, CLI and ini
 | harness/cursor | Node 22+ and @cursor/sdk (>=1.5.5 <2.0.0); the application passes its Cursor API key to the factory |
 | schema/zod | zod 4.6.x (4.6.5 or later patch; tested with 4.6.5 and 4.6.6) |
 | mcp or next | @modelcontextprotocol/server@2.3.0 |
+| mcp/stdio | Node 22+ and @modelcontextprotocol/server@2.3.0 |
 | mcp-apps | @modelcontextprotocol/server@2.3.0 and @modelcontextprotocol/ext-apps@2.0.3 |
 | astro | astro in the documented supported range |
 

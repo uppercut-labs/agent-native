@@ -14,7 +14,7 @@ Use the published `@uppercut-labs/agent-native` library to expose **real existin
 **Security:** https://github.com/uppercut-labs/agent-native/blob/main/docs/permissions-and-discovery.md  
 **Support boundary:** https://github.com/uppercut-labs/agent-native/blob/main/docs/support-and-limitations.md
 
-The inspected candidate is `1.3.0` and requires Node.js 22+. The published 1.0.1 instructions still apply to existing capability integrations. Verify the application's package lock and available published version before installing. Do not silently upgrade incompatible peers or edit unrelated work.
+The inspected candidate is `1.4.0` and requires Node.js 22+. The published 1.0.1 instructions still apply to existing capability integrations. Verify the application's package lock and available published version before installing. Do not silently upgrade incompatible peers or edit unrelated work.
 
 ## 1. Inspect the existing project first
 
@@ -36,10 +36,10 @@ Use only exported APIs verified against the installed package and current docs:
 
 2. Bind the actual existing function through `bindCapability` at its real runtime target. Assemble via `createCapabilityRegistry`. Do not duplicate logic that human pages already use.
 3. For direct execution, call `executeCapability` with a *caller* and an application-supplied `AuthorizationPort` **every time**. The shared order is input validation → authorization → handler → output validation. Never add an unconditional allow-all policy.
-4. Mount the isolated adapter the architecture needs: `@uppercut-labs/agent-native/http`, `/mcp`, `/next` or `/astro`, with only their required optional peers. Reuse the registry and host's existing auth/configuration. Keep server-only bindings, SDKs and secrets out of browser bundles.
+4. Mount the isolated adapter the architecture needs: `@uppercut-labs/agent-native/http`, `/mcp`, `/mcp/stdio` (a local command-line MCP server), `/next` or `/astro`, with only their required optional peers. Reuse the registry and host's existing auth/configuration. Keep server-only bindings, SDKs and secrets out of browser bundles.
 5. Keep descriptions safe for public discovery. For HTTP/OpenAPI, only explicitly public reads are projected by the current adapter; do not promise protected writes through it. Protected MCP requires official bearer verification, trusted principal mapping, application-persisted grant policy and record ownership checks.
 
-Read the installed package's `docs/http.md`, `docs/mcp.md`, `docs/next.md`, `docs/static-sites.md`, and `docs/compatibility.md` as applicable. If uncertain about options, **inspect actual exports/types** rather than guessing.
+Read the installed package's `docs/http.md`, `docs/mcp.md`, `docs/mcp-stdio.md`, `docs/next.md`, `docs/static-sites.md`, and `docs/compatibility.md` as applicable. If uncertain about options, **inspect actual exports/types** rather than guessing.
 
 ## 4. Demonstrate the integration
 
