@@ -2,7 +2,7 @@
 
 All notable changes will be recorded here.
 
-## 1.4.0 (unreleased)
+## 1.4.0 — npm release (December 11, 2026)
 
 - Add `@uppercut-labs/agent-native/mcp/stdio` with `serveMcpStdio`, a local MCP server over stdio built on the official SDK's `serveStdio`. It serves clients that open with the 2025 `initialize` handshake and clients that open with a 2026-07-28 envelope, such as Codex 0.175, from the same tool projection as the HTTP adapter. It requires an explicit `resolveExecutionContext`, lists public reads only, and writes nothing but protocol messages to stdout ([guide](docs/mcp-stdio.md), [Codex evidence](docs/evidence/MCP-STDIO-codex.md)).
 - Add optional `serverInfo` and `instructions` to `createMcpHandler`, so an application can name its server and give clients usage guidance.

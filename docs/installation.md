@@ -2,13 +2,13 @@
 
 To wrap a working site’s existing operation, follow [adopt an existing site](adopt-existing-site.md).
 
-Agent Native `1.3.0` requires Node.js 22 or newer. Install the package and only the peers your application imports:
+Agent Native `1.4.0` requires Node.js 22 or newer. Install the package and only the peers your application imports:
 
 ```sh
-npm install @uppercut-labs/agent-native@1.3.0
+npm install @uppercut-labs/agent-native@1.4.0
 ```
 
-The published 1.3.0 package adds the [Cursor harness adapter](harness-cursor.md); 1.2.0 added [UI subpaths](mcp-apps.md#interactive-ui-patterns-e13) and 1.1.0 added the [site-publication executable](site-publication.md) and `/publication` API. The `main` branch builds 1.3.0 (the Cursor adapter merged in [PR #14](https://github.com/uppercut-labs/agent-native/pull/14); the 1.1.0 and 1.2.0 work merged in [PR #10](https://github.com/uppercut-labs/agent-native/pull/10)). Install from npm rather than a GitHub tag.
+The published 1.4.0 package adds [MCP over stdio](mcp-stdio.md); 1.3.0 added the [Cursor harness adapter](harness-cursor.md), 1.2.0 added [UI subpaths](mcp-apps.md#interactive-ui-patterns-e13) and 1.1.0 added the [site-publication executable](site-publication.md) and `/publication` API. The `main` branch builds 1.4.0 (MCP over stdio merged in [PR #17](https://github.com/uppercut-labs/agent-native/pull/17)). Install from npm rather than a GitHub tag.
 
 If you intentionally need the **older 1.0.1 release**, its public GitHub archive can be installed separately. In a disposable directory, download and verify both release files before installing that archive:
 
