@@ -124,6 +124,12 @@ canonical value under `structuredContent.result`. See [the MCP guide](docs/mcp.m
 and server packages at version 2.3.0 and the negotiated protocol version 2025-11-25; this is not a
 claim that every commercial client or deployment host is supported.
 
+For a command-line server that an MCP client starts as a child process, the Node-only
+`@uppercut-labs/agent-native/mcp/stdio` entrypoint serves the same tools over stdio through the
+SDK's `serveStdio`. It answers both the 2025 `initialize` handshake and 2026-07-28 envelope
+clients such as Codex 0.175, lists public reads only, and requires an explicit local caller
+policy. See [MCP over stdio](docs/mcp-stdio.md).
+
 ## Generated CLI
 
 The separate `@uppercut-labs/agent-native/cli` runner entrypoint builds help and typed field flags from registry schemas. Calls select `--mode local|remote` explicitly; remote calls also select a configured credential profile and use a bounded HTTP request. Invocations write one `uan.cli-result/v1` JSON envelope to stdout and redacted target/failure diagnostics to stderr. No general-purpose capability CLI executable ships; applications expose that runner with their own registry. The separate `agent-native-site` executable, available since 1.1.0, previews, applies and restores reviewed public content for a site; it is not a capability CLI or an application retrofit. See [the CLI guide](docs/cli.md) and the installed E05/E12 examples.

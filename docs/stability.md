@@ -16,6 +16,7 @@ From 1.0.0, Agent Native follows [semantic versioning](https://semver.org/) for 
 | `@uppercut-labs/agent-native/schema/zod` | `fromZod` |
 | `@uppercut-labs/agent-native/http` | Public-read HTTP and OpenAPI |
 | `@uppercut-labs/agent-native/mcp` | Remote MCP over Streamable HTTP |
+| `@uppercut-labs/agent-native/mcp/stdio` | Local MCP over stdio (since 1.4.0) |
 | `@uppercut-labs/agent-native/cli` | Application-owned CLI runner and result schema |
 | `@uppercut-labs/agent-native/browser` | WebMCP registration; the browser API it targets is still a draft |
 | `@uppercut-labs/agent-native/mcp-apps` | MCP Apps extension; no commercial host rendering is verified |
