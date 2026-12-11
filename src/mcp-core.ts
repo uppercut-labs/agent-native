@@ -74,8 +74,18 @@ export type McpExecutionContext = {
   readonly authorization: AuthorizationPort;
 };
 
+/** The name and version a client sees in the server's initialize or discover result. */
+export type McpServerInfo = {
+  readonly name: string;
+  readonly version: string;
+};
+
 export type McpAdapterOptions = {
   readonly endpoint?: string;
+  // Defaults to { name: 'uppercut-agent-native', version: <package version> }.
+  readonly serverInfo?: McpServerInfo;
+  // Usage guidance returned to the client with the server's identity.
+  readonly instructions?: string;
   readonly surfaceExposure?: CapabilitySurfaceExposure;
   readonly maxRequestBytes?: number;
   readonly deadlineMs?: number;
@@ -180,6 +190,28 @@ type McpAdapterConfig = {
   readonly deadlineMs: number;
 };
 
+/**
+ * What the shared tool builder needs from a transport. Tool names, schemas, deadlines, the
+ * call-time exposure check, failure reporting and execution are the same on every transport;
+ * only discovery and the execution context depend on how the client connected.
+ */
+export type McpProjection = {
+  readonly deadlineMs: number;
+  readonly toolNames: ReadonlyMap<string, string>;
+  readonly serverInfo: McpServerInfo;
+  readonly instructions?: string;
+  readonly surfaceExposure?: CapabilitySurfaceExposure;
+  readonly onToolFailure?: (failure: McpToolFailure) => void | Promise<void>;
+};
+
+export type McpConnectionPolicy = {
+  // Decides whether one exposed definition is listed. Destructive exposure is checked first.
+  readonly discover: (definition: CapabilityDefinition<unknown, unknown>) => Promise<boolean>;
+  // Resolves the caller and authorization for one tool call. A rejection makes the call fail
+  // as context-unavailable.
+  readonly resolveExecutionContext: () => Promise<McpExecutionContext>;
+};
+
 type ToolTextContent = { type: 'text'; text: string };
 
 type ToolErrorResult = {
@@ -203,7 +235,6 @@ type OperationOutcome = UnavailableOutcome | CompleteOutcome;
 function validateOptions(options: McpAdapterOptions): McpAdapterConfig {
   const endpoint: string = validateEndpoint(options.endpoint);
   const maxRequestBytes: number = options.maxRequestBytes ?? DEFAULT_MAX_REQUEST_BYTES;
-  const deadlineMs: number = options.deadlineMs ?? DEFAULT_DEADLINE_MS;
   if (
     !Number.isSafeInteger(maxRequestBytes) ||
     maxRequestBytes < 1 ||
@@ -211,9 +242,7 @@ function validateOptions(options: McpAdapterOptions): McpAdapterConfig {
   ) {
     throw new RangeError('maxRequestBytes must be between 1 and 1048576');
   }
-  if (!Number.isSafeInteger(deadlineMs) || deadlineMs < 1 || deadlineMs > MAX_DEADLINE_MS) {
-    throw new RangeError('deadlineMs must be between 1 and 300000');
-  }
+  const deadlineMs: number = validateDeadline(options.deadlineMs);
   if (
     (options.resolveTrustedPrincipal !== undefined || options.grantAuthorization !== undefined) &&
     options.bearerAuth === undefined
@@ -245,11 +274,43 @@ function validateOptions(options: McpAdapterOptions): McpAdapterConfig {
   return { endpoint, maxRequestBytes, deadlineMs };
 }
 
-function isPublicRead(definition: CapabilityDefinition<unknown, unknown>): boolean {
+export function validateDeadline(deadlineMs: number = DEFAULT_DEADLINE_MS): number {
+  if (!Number.isSafeInteger(deadlineMs) || deadlineMs < 1 || deadlineMs > MAX_DEADLINE_MS) {
+    throw new RangeError('deadlineMs must be between 1 and 300000');
+  }
+  return deadlineMs;
+}
+
+export function validateServerIdentity(
+  serverInfo: McpServerInfo | undefined,
+  instructions: string | undefined,
+): Pick<McpProjection, 'serverInfo' | 'instructions'> {
+  if (
+    serverInfo !== undefined &&
+    (typeof serverInfo.name !== 'string' ||
+      serverInfo.name.trim() === '' ||
+      typeof serverInfo.version !== 'string' ||
+      serverInfo.version.trim() === '')
+  ) {
+    throw new TypeError('serverInfo needs a non-empty name and version');
+  }
+  if (instructions !== undefined && typeof instructions !== 'string') {
+    throw new TypeError('instructions must be a string');
+  }
+  return {
+    serverInfo:
+      serverInfo === undefined
+        ? { name: 'uppercut-agent-native', version: PACKAGE_VERSION }
+        : { name: serverInfo.name, version: serverInfo.version },
+    ...(instructions === undefined ? {} : { instructions }),
+  };
+}
+
+export function isPublicRead(definition: CapabilityDefinition<unknown, unknown>): boolean {
   return definition.risk === 'read' && definition.access.kind === 'public';
 }
 
-function serverBindingsFor(
+export function serverBindingsFor(
   registry: CapabilityRegistry,
   definition: CapabilityDefinition<unknown, unknown>,
 ): readonly CapabilityBinding[] {
@@ -260,9 +321,9 @@ function serverBindingsFor(
   );
 }
 
-function resolveToolNames(
+export function resolveToolNames(
   registry: CapabilityRegistry,
-  options: McpAdapterOptions,
+  options: Pick<McpAdapterOptions, 'toolName'>,
 ): ReadonlyMap<string, string> {
   const names: Map<string, string> = new Map();
   const used: Set<string> = new Set();
@@ -281,10 +342,10 @@ function resolveToolNames(
   return names;
 }
 
-function reportFailure(options: McpAdapterOptions, failure: McpToolFailure): void {
-  if (options.onToolFailure === undefined) return;
+function reportFailure(projection: McpProjection, failure: McpToolFailure): void {
+  if (projection.onToolFailure === undefined) return;
   try {
-    const pending: void | Promise<void> = options.onToolFailure(Object.freeze(failure));
+    const pending: void | Promise<void> = projection.onToolFailure(Object.freeze(failure));
     if (pending instanceof Promise) pending.catch((): void => undefined);
   } catch {
     // The hook is diagnostic only; it must not change the tool result.
@@ -356,70 +417,103 @@ function defaultContext(): McpExecutionContext {
   };
 }
 
-async function defineServer(
-  registry: CapabilityRegistry,
-  requestInfo: Request | undefined,
+function httpConnectionPolicy(
+  requestInfo: Request,
   authInfo: AuthInfo | undefined,
   options: McpAdapterOptions,
-  deadlineMs: number,
-  toolNames: ReadonlyMap<string, string>,
+): McpConnectionPolicy {
+  const resolvePrincipal = async (): Promise<TrustedPrincipal | null> =>
+    authInfo === undefined || options.resolveTrustedPrincipal === undefined
+      ? null
+      : await options.resolveTrustedPrincipal(authInfo);
+  return {
+    discover: async (candidate: CapabilityDefinition<unknown, unknown>): Promise<boolean> => {
+      if (isPublicRead(candidate)) {
+        return (await options.canDiscover?.(candidate, requestInfo)) ?? true;
+      }
+      const auth: Omit<GrantAuthorizationOptions, 'principal'> | undefined =
+        options.grantAuthorization;
+      const principal: TrustedPrincipal | null = await resolvePrincipal();
+      if (
+        principal === null ||
+        authInfo === undefined ||
+        auth === undefined ||
+        auth.store === undefined ||
+        candidate.access.kind !== 'protected'
+      )
+        return false;
+      const hasGrant: boolean = await hasGrantForScopes({
+        principal,
+        applicationId: auth.applicationId,
+        audience: auth.audience,
+        policyRevision: auth.policyRevision,
+        store: auth.store,
+        requiredScopes: candidate.access.scopes,
+        ...(auth.now === undefined ? {} : { now: auth.now }),
+      });
+      if (!hasGrant || options.discoverProtected === undefined) return false;
+      return await options.discoverProtected(candidate, requestInfo, authInfo);
+    },
+    resolveExecutionContext: async (): Promise<McpExecutionContext> => {
+      if (options.resolveExecutionContext !== undefined) {
+        return await options.resolveExecutionContext(requestInfo, authInfo);
+      }
+      const principal: TrustedPrincipal | null = await resolvePrincipal();
+      return {
+        caller: principal === null ? { kind: 'anonymous' } : executionCallerForPrincipal(principal),
+        authorization:
+          options.grantAuthorization === undefined
+            ? defaultContext().authorization
+            : createGrantAuthorization({
+                ...options.grantAuthorization,
+                principal,
+              }),
+      };
+    },
+  };
+}
+
+/**
+ * Builds one MCP server instance whose tools are the registry's discoverable definitions. Every
+ * transport uses this builder; the policy carries what depends on the connection.
+ */
+export async function buildMcpServer(
+  registry: CapabilityRegistry,
+  projection: McpProjection,
+  policy: McpConnectionPolicy | undefined,
   appRegistration?: McpAppRegistration,
 ): Promise<McpServer> {
-  const server: McpServer = new McpServer({
-    name: 'uppercut-agent-native',
-    version: PACKAGE_VERSION,
-  });
-  if (requestInfo === undefined) return server;
+  // Declare tools even when discovery hides every definition, so tools/list answers with an
+  // empty list instead of method-not-found.
+  const server: McpServer = new McpServer(
+    { name: projection.serverInfo.name, version: projection.serverInfo.version },
+    {
+      capabilities: { tools: { listChanged: true } },
+      ...(projection.instructions === undefined ? {} : { instructions: projection.instructions }),
+    },
+  );
+  if (policy === undefined) return server;
+  const deadlineMs: number = projection.deadlineMs;
   let visibleAppResources: Map<string, McpAppResourceDefinition> = new Map();
 
   for (const definition of registry.definitions) {
     const serverBindings: readonly CapabilityBinding[] = serverBindingsFor(registry, definition);
     if (serverBindings.length !== 1) continue;
-    const publicRead: boolean = isPublicRead(definition);
     const discovery: DiscoveryDecision = await evaluateCapabilityDiscovery(
       definition,
       'mcp',
-      options.surfaceExposure,
-      publicRead
-        ? async (candidate: CapabilityDefinition<unknown, unknown>): Promise<boolean> =>
-            (await options.canDiscover?.(candidate, requestInfo)) ?? true
-        : async (candidate: CapabilityDefinition<unknown, unknown>): Promise<boolean> => {
-            const auth: Omit<GrantAuthorizationOptions, 'principal'> | undefined =
-              options.grantAuthorization;
-            const principal: TrustedPrincipal | null =
-              authInfo === undefined || options.resolveTrustedPrincipal === undefined
-                ? null
-                : await options.resolveTrustedPrincipal(authInfo);
-            if (
-              principal === null ||
-              authInfo === undefined ||
-              auth === undefined ||
-              auth.store === undefined ||
-              candidate.access.kind !== 'protected'
-            )
-              return false;
-            const hasGrant: boolean = await hasGrantForScopes({
-              principal,
-              applicationId: auth.applicationId,
-              audience: auth.audience,
-              policyRevision: auth.policyRevision,
-              store: auth.store,
-              requiredScopes: candidate.access.scopes,
-              ...(auth.now === undefined ? {} : { now: auth.now }),
-            });
-            if (!hasGrant || options.discoverProtected === undefined) return false;
-            return await options.discoverProtected(candidate, requestInfo, authInfo);
-          },
+      projection.surfaceExposure,
+      policy.discover,
     );
     if (!discovery.visible) continue;
     const capabilityId: string = canonicalCapabilityId(definition.identity);
-    const name: string = toolNames.get(capabilityId) ?? mcpToolName(definition.identity);
+    const name: string = projection.toolNames.get(capabilityId) ?? mcpToolName(definition.identity);
     const fail = (
       reason: McpToolFailureReason,
       result: ToolErrorResult,
       observation?: DiagnosticObservation,
     ): ToolErrorResult => {
-      reportFailure(options, {
+      reportFailure(projection, {
         capabilityId,
         toolName: name,
         reason,
@@ -451,7 +545,7 @@ async function defineServer(
     const toolHandler: (input: unknown) => Promise<ToolErrorResult | ToolSuccessResult> = async (
       input: unknown,
     ): Promise<ToolErrorResult | ToolSuccessResult> => {
-      if (!isDestructiveCapabilityExposed(definition, 'mcp', options.surfaceExposure)) {
+      if (!isDestructiveCapabilityExposed(definition, 'mcp', projection.surfaceExposure)) {
         return fail('not-exposed', toolError('Capability not found.'));
       }
       let controller: AbortController = new AbortController();
@@ -467,25 +561,7 @@ async function defineServer(
       const operation: Promise<OperationOutcome> = (async (): Promise<OperationOutcome> => {
         let context: McpExecutionContext;
         try {
-          if (options.resolveExecutionContext !== undefined) {
-            context = await options.resolveExecutionContext(requestInfo, authInfo);
-          } else {
-            const principal: TrustedPrincipal | null =
-              authInfo === undefined || options.resolveTrustedPrincipal === undefined
-                ? null
-                : await options.resolveTrustedPrincipal(authInfo);
-            context = {
-              caller:
-                principal === null ? { kind: 'anonymous' } : executionCallerForPrincipal(principal),
-              authorization:
-                options.grantAuthorization === undefined
-                  ? defaultContext().authorization
-                  : createGrantAuthorization({
-                      ...options.grantAuthorization,
-                      principal,
-                    }),
-            };
-          }
+          context = await policy.resolveExecutionContext();
         } catch {
           return { kind: 'unavailable' as const };
         }
@@ -573,7 +649,13 @@ export function createMcpHandlerWithAppRegistration(
 ): (request: Request) => Promise<Response> {
   createCapabilitySurfaceMap(registry.definitions);
   const config: McpAdapterConfig = validateOptions(options);
-  const toolNames: ReadonlyMap<string, string> = resolveToolNames(registry, options);
+  const projection: McpProjection = {
+    deadlineMs: config.deadlineMs,
+    toolNames: resolveToolNames(registry, options),
+    ...validateServerIdentity(options.serverInfo, options.instructions),
+    ...(options.surfaceExposure === undefined ? {} : { surfaceExposure: options.surfaceExposure }),
+    ...(options.onToolFailure === undefined ? {} : { onToolFailure: options.onToolFailure }),
+  };
   const hasPublicRead: boolean = registry.definitions.some(
     (definition: CapabilityDefinition<unknown, unknown>): boolean =>
       isPublicRead(definition) && serverBindingsFor(registry, definition).length === 1,
@@ -582,13 +664,12 @@ export function createMcpHandlerWithAppRegistration(
     options.bearerAuth !== undefined && (options.bearerAuth.required ?? !hasPublicRead);
   const officialHandler: ReturnType<typeof createOfficialMcpHandler> = createOfficialMcpHandler(
     async (context: McpRequestContext): Promise<McpServer> =>
-      await defineServer(
+      await buildMcpServer(
         registry,
-        context.requestInfo,
-        context.authInfo,
-        options,
-        config.deadlineMs,
-        toolNames,
+        projection,
+        context.requestInfo === undefined
+          ? undefined
+          : httpConnectionPolicy(context.requestInfo, context.authInfo, options),
         appRegistration,
       ),
     {

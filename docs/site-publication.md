@@ -4,7 +4,7 @@ The `/publication` import and `agent-native-site` executable, published in versi
 
 [Framework integrations and showcases](readability-frameworks.md)
 
-Install the published package with `npm install @uppercut-labs/agent-native@1.3.0`. The repository examples below are source-checkout workflows on the `main` branch; the package includes the publication API and executable but not the runnable example projects.
+Install the published package with `npm install @uppercut-labs/agent-native@1.4.0`. The repository examples below are source-checkout workflows on the `main` branch; the package includes the publication API and executable but not the runnable example projects.
 
 ## Try a source-backed example
 

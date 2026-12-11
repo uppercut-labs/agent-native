@@ -11,6 +11,7 @@ All adapters project the same capability definitions and invoke the shared execu
 | CLI | /cli | Node.js | Local/server bindings filtered per invocation and caller |
 | HTTP/OpenAPI | /http | Web-standard server runtime | Bound public-read projection; request body and deadline bounds |
 | MCP Streamable HTTP | /mcp | MCP server runtime | Official server SDK; request discovery plus per-call authorization |
+| MCP stdio | /mcp/stdio | Node process started by the MCP client | Official server SDK; public-read discovery per connection plus per-call authorization |
 | MCP Apps | /mcp-apps | MCP server plus optional ext-apps peer | Existing MCP call with a declared UI resource; view calls through host |
 
 The MCP Apps adapter is optional. Core and browser consumers should import only their needed subpaths. The adapter pins the tested official peer at 2.0.3 and does not require React or another UI framework. E09 bundles a vanilla JavaScript view and reuses E01's album contract and data.

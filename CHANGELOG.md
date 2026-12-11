@@ -2,6 +2,12 @@
 
 All notable changes will be recorded here.
 
+## 1.4.0 — npm release (December 11, 2026)
+
+- Add `@uppercut-labs/agent-native/mcp/stdio` with `serveMcpStdio`, a local MCP server over stdio built on the official SDK's `serveStdio`. It serves clients that open with the 2025 `initialize` handshake and clients that open with a 2026-07-28 envelope, such as Codex 0.175, from the same tool projection as the HTTP adapter. It requires an explicit `resolveExecutionContext`, lists public reads only, and writes nothing but protocol messages to stdout ([guide](docs/mcp-stdio.md), [Codex evidence](docs/evidence/MCP-STDIO-codex.md)).
+- Add optional `serverInfo` and `instructions` to `createMcpHandler`, so an application can name its server and give clients usage guidance.
+- The MCP adapters now always declare the tools capability, so `tools/list` returns an empty list instead of a method-not-found error when discovery hides every tool.
+
 ## 1.3.0 — npm release (December 6, 2026)
 
 - Add `@uppercut-labs/agent-native/harness/cursor`, an adapter for local and cloud Cursor agents built on the Cursor TypeScript SDK. `@cursor/sdk` is an optional peer dependency, the API key comes only from the factory, and a target is available only when its configuration is explicit.

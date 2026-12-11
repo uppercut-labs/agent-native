@@ -20,6 +20,17 @@ test('package exports block direct imports of the internal binding invoker', asy
   });
 });
 
+test('MCP stdio is its own subpath and keeps Node streams out of the remote MCP entry', async () => {
+  const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(manifest.exports['./mcp/stdio'].import, './dist/mcp-stdio.js');
+  assert.equal('serveMcpStdio' in core, false);
+  for (const file of ['mcp.js', 'mcp-core.js']) {
+    const source = await readFile(new URL(`../dist/${file}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /from ['"]node:/);
+    assert.doesNotMatch(source, /@modelcontextprotocol\/server\/stdio/);
+  }
+});
+
 test('MCP Apps remains an optional isolated package surface', async () => {
   const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(manifest.exports['./mcp-apps'].import, './dist/mcp-apps.js');

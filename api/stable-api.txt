@@ -13,6 +13,7 @@
 ./diagnostics -> dist/core/diagnostics.d.ts
 ./doctor -> dist/doctor.d.ts
 ./mcp -> dist/mcp.d.ts
+./mcp/stdio -> dist/mcp-stdio.d.ts
 ./browser -> dist/browser.d.ts
 ./astro -> dist/astro.d.ts
 ./next -> dist/next.d.ts
@@ -1069,7 +1070,7 @@ import { type GrantAuthorizationOptions, type TrustedPrincipal } from './auth.js
 import { type CapabilityDefinition } from './core/contracts.js';
 import type { DiagnosticObservation } from './core/diagnostics.js';
 import type { AuthorizationPort, ExecutionCaller, ExecutionFailureKind } from './core/executor.js';
-import type { CapabilityRegistry } from './core/registry.js';
+import type { CapabilityBinding, CapabilityRegistry } from './core/registry.js';
 import { type CapabilitySurfaceExposure } from './discovery.js';
 export type McpToolFailureReason = ExecutionFailureKind | 'context-unavailable' | 'not-exposed' | 'result-not-serializable' | 'adapter-error';
 export type McpToolFailure = {
@@ -1082,8 +1083,14 @@ export type McpExecutionContext = {
 readonly caller: ExecutionCaller;
 readonly authorization: AuthorizationPort;
 };
+export type McpServerInfo = {
+readonly name: string;
+readonly version: string;
+};
 export type McpAdapterOptions = {
 readonly endpoint?: string;
+readonly serverInfo?: McpServerInfo;
+readonly instructions?: string;
 readonly surfaceExposure?: CapabilitySurfaceExposure;
 readonly maxRequestBytes?: number;
 readonly deadlineMs?: number;
@@ -1118,14 +1125,60 @@ readonly annotations: ToolAnnotations;
 }, handler: (input: unknown) => Promise<CallToolResult>, resourceUri: string) => void;
 readonly registerResources: (server: McpServer, resources: readonly McpAppResourceDefinition[]) => void;
 }
+export type McpProjection = {
+readonly deadlineMs: number;
+readonly toolNames: ReadonlyMap<string, string>;
+readonly serverInfo: McpServerInfo;
+readonly instructions?: string;
+readonly surfaceExposure?: CapabilitySurfaceExposure;
+readonly onToolFailure?: (failure: McpToolFailure) => void | Promise<void>;
+};
+export type McpConnectionPolicy = {
+readonly discover: (definition: CapabilityDefinition<unknown, unknown>) => Promise<boolean>;
+readonly resolveExecutionContext: () => Promise<McpExecutionContext>;
+};
+export declare function validateDeadline(deadlineMs?: number): number;
+export declare function validateServerIdentity(serverInfo: McpServerInfo | undefined, instructions: string | undefined): Pick<McpProjection, 'serverInfo' | 'instructions'>;
+export declare function isPublicRead(definition: CapabilityDefinition<unknown, unknown>): boolean;
+export declare function serverBindingsFor(registry: CapabilityRegistry, definition: CapabilityDefinition<unknown, unknown>): readonly CapabilityBinding[];
+export declare function resolveToolNames(registry: CapabilityRegistry, options: Pick<McpAdapterOptions, 'toolName'>): ReadonlyMap<string, string>;
 export declare function mcpToolName(identity: CapabilityDefinition<unknown, unknown>['identity']): string;
 declare function sdkSchema(schema: Readonly<Record<string, unknown>>): StandardSchemaWithJSON<unknown, unknown>;
+export declare function buildMcpServer(registry: CapabilityRegistry, projection: McpProjection, policy: McpConnectionPolicy | undefined, appRegistration?: McpAppRegistration): Promise<McpServer>;
 export declare function createMcpHandler(registry: CapabilityRegistry, options?: McpAdapterOptions): (request: Request) => Promise<Response>;
 export declare function createMcpHandlerWithAppRegistration(registry: CapabilityRegistry, options?: McpAdapterOptions, appRegistration?: McpAppRegistration): (request: Request) => Promise<Response>;
 export {};
 
+## dist/mcp-stdio.d.ts
+import type { Readable, Writable } from 'node:stream';
+import type { CapabilityDefinition } from './core/contracts.js';
+import type { CapabilityRegistry } from './core/registry.js';
+import type { CapabilitySurfaceExposure } from './discovery.js';
+import { type McpExecutionContext, type McpServerInfo, type McpToolFailure } from './mcp-core.js';
+export type McpStdioOptions = {
+readonly resolveExecutionContext: () => McpExecutionContext | Promise<McpExecutionContext>;
+readonly surfaceExposure?: CapabilitySurfaceExposure;
+readonly canDiscover?: (definition: CapabilityDefinition<unknown, unknown>) => boolean | Promise<boolean>;
+readonly deadlineMs?: number;
+readonly maxMessageBytes?: number;
+readonly toolName?: (definition: CapabilityDefinition<unknown, unknown>) => string;
+readonly onToolFailure?: (failure: McpToolFailure) => void | Promise<void>;
+readonly serverInfo?: McpServerInfo;
+readonly instructions?: string;
+readonly legacy?: 'serve' | 'reject';
+readonly input?: Readable;
+readonly output?: Writable;
+readonly onError?: (error: Error) => void;
+};
+export interface McpStdioServer {
+readonly closed: Promise<void>;
+close(): Promise<void>;
+}
+export declare function serveMcpStdio(registry: CapabilityRegistry, options: McpStdioOptions): McpStdioServer;
+export type { McpExecutionContext, McpServerInfo, McpToolFailure } from './mcp-core.js';
+
 ## dist/mcp.d.ts
-export type { McpAdapterOptions, McpExecutionContext, McpToolFailure, McpToolFailureReason, } from './mcp-core.js';
+export type { McpAdapterOptions, McpExecutionContext, McpServerInfo, McpToolFailure, McpToolFailureReason, } from './mcp-core.js';
 export { createMcpHandler, mcpToolName } from './mcp-core.js';
 
 ## dist/next-browser.d.ts
