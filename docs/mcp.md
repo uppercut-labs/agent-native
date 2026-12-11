@@ -1,5 +1,8 @@
 # Remote MCP over Streamable HTTP
 
+For a local command-line server that an MCP client starts as a child process, see
+[MCP over stdio](mcp-stdio.md). It shares this adapter's tools and execution.
+
 For an application-owned local harness endpoint, see the
 [loopback bridge](harness-mcp-bridge.md). Harness control does not grant capability
 permissions; discovery and execution still use the policies below.

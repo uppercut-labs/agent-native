@@ -40,6 +40,7 @@ const guideOrder = [
   'surfaces',
   'browser',
   'mcp',
+  'mcp-stdio',
   'mcp-apps',
   'http',
   'cli',

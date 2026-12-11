@@ -1,6 +1,6 @@
 {
   "name": "@uppercut-labs/agent-native",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "license": "MIT",
   "description": "Typed, permission-checked capability contracts with HTTP, CLI and MCP adapters, browser and framework integrations, site publication, programmatic harness adapters and interactive UI patterns.",
   "repository": {
@@ -76,6 +76,10 @@
     "./mcp": {
       "types": "./dist/mcp.d.ts",
       "import": "./dist/mcp.js"
+    },
+    "./mcp/stdio": {
+      "types": "./dist/mcp-stdio.d.ts",
+      "import": "./dist/mcp-stdio.js"
     },
     "./browser": {
       "types": "./dist/browser.d.ts",
