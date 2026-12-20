@@ -113,5 +113,5 @@ npm run proof:codex -- --model gpt-5.6-luna
 The proof verifies `hello world`, closes the first process, resumes the same thread
 in a new process, then verifies `hello Codex`. It prints only normalized evidence
 and removes its temporary workspace. Regular checks never launch real inference.
-See [version evidence](evidence/codex-harness.md) and the
+See [version evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/codex-harness.md) and the
 [official app-server protocol](https://developers.openai.com/codex/app-server/).

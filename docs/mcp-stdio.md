@@ -79,4 +79,4 @@ await serveMcpStdio(registry, {
 
 ## Evidence
 
-`test/mcp-stdio.test.mjs` spawns the server as a child process and covers the frames Codex 0.175 opens with, the 2025 handshake, the official SDK client, unsupported and malformed versions, non-JSON input, notifications, concurrent calls, deadlines, hidden tools, oversized messages, shutdown and stdout carrying only JSON-RPC. A Codex CLI run on Apple silicon macOS discovered and called a tool through this entry point ([evidence](evidence/MCP-STDIO-codex.md)).
+`test/mcp-stdio.test.mjs` spawns the server as a child process and covers the frames Codex 0.175 opens with, the 2025 handshake, the official SDK client, unsupported and malformed versions, non-JSON input, notifications, concurrent calls, deadlines, hidden tools, oversized messages, shutdown and stdout carrying only JSON-RPC. A Codex CLI run on Apple silicon macOS discovered and called a tool through this entry point ([evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/MCP-STDIO-codex.md)).

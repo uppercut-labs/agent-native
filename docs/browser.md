@@ -33,7 +33,7 @@ and browser bindings. The lifecycle fixtures use a simulated API and are labeled
 2026-10-10, the built E06 and E01 pages also passed against native WebMCP in Chrome 155 with the
 opt-in `WebMCP` feature. That run covered host-side tool listing and invocation, invalid input,
 `pagehide` cleanup and Astro client navigation. See the
-[native Chrome evidence](evidence/UAN-023-native-webmcp-chrome.md). No shipping browser agent was tested.
+[native Chrome evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/UAN-023-native-webmcp-chrome.md). No shipping browser agent was tested.
 
 The API shape follows the current WebMCP draft at https://webmachinelearning.github.io/webmcp/.
 That draft exposes Document.modelContext.registerTool() in secure contexts, and the registration
