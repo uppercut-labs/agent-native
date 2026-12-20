@@ -2,21 +2,21 @@
 
 To wrap a working site’s existing operation, follow [adopt an existing site](adopt-existing-site.md).
 
-Agent Native `1.2.0`, with the existing stable capability contracts retained from `1.0.0`. The table describes the exact local fixtures and hosts
+Agent Native `1.2.1`, with the existing stable capability contracts retained from `1.0.0`. The table describes the exact local fixtures and hosts
 that were tested; it is not a claim for all releases of a runtime or every client.
 
 | Surface | Runnable check | Verified boundary |
 | --- | --- | --- |
-| Static Astro | `npm run example:e01` | Astro 7.3.5 static build and simulated WebMCP lifecycle; native Chrome 155 WebMCP (opt-in feature) [evidence](evidence/UAN-023-native-webmcp-chrome.md) |
+| Static Astro | `npm run example:e01` | Astro 7.3.5 static build and simulated WebMCP lifecycle; native Chrome 155 WebMCP (opt-in feature) [evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/UAN-023-native-webmcp-chrome.md) |
 | Astro on-demand | `npm run example:e02` | Astro 7.3.5 with its existing Node adapter, HTTP route and official MCP SDK client |
 | Next App Router | `npm run example:e03` | Next 16.3.8 on Node, production route smoke and browser artifact scan |
 | Cloudflare Worker | `npm run example:e04` | Wrangler 4.147.0 local workerd, HTTP/OpenAPI and official MCP SDK client |
 | Node/Hono | `npm run example:e05` | Hono 4.13.12 and Node adapter 2.1.3 on loopback |
 | Browser-only WebMCP | `npm run example:e06` | Simulated `document.modelContext` and native Chrome 155 with the opt-in `WebMCP` feature; ordinary button fallback in default Chrome |
-| Deployed protected MCP | [Domain Expansion evidence](evidence/gate-2-domain-expansion.md) | Cloudflare Worker with Neon in production: official MCP SDK client 2.3.0 and Claude Code 2.1.285 against `https://domains.uppercut-labs.com/mcp`, with bearer tokens, grants, typed outcomes and a rollback drill |
-| Commercial agent hosts over MCP | `node test/uan023-agent-host.mjs agy` or `claude` (opt-in inference) | Antigravity CLI 1.2.14/1.3.3 and Claude Code 2.1.286 called the E04 flagship tool, with found and invalid cases ([evidence](evidence/UAN-023-commercial-agent-hosts.md)) |
+| Deployed protected MCP | [Domain Expansion evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/gate-2-domain-expansion.md) | Cloudflare Worker with Neon in production: official MCP SDK client 2.3.0 and Claude Code 2.1.285 against `https://domains.uppercut-labs.com/mcp`, with bearer tokens, grants, typed outcomes and a rollback drill |
+| Commercial agent hosts over MCP | `node test/uan023-agent-host.mjs agy` or `claude` (opt-in inference) | Antigravity CLI 1.2.14/1.3.3 and Claude Code 2.1.286 called the E04 flagship tool, with found and invalid cases ([evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/UAN-023-commercial-agent-hosts.md)) |
 | MCP Apps | `npm run example:e09` | Official ext-apps App/AppBridge fixture and local MCP client; no commercial host claim |
-| Codex local harness | `npm run proof:codex -- --model gpt-5.6-luna` (explicit inference opt-in) | CLI 0.145.0, managed ChatGPT login, two file writes and same-thread resume across processes; [evidence](evidence/codex-harness.md) |
+| Codex local harness | `npm run proof:codex -- --model gpt-5.6-luna` (explicit inference opt-in) | CLI 0.145.0, managed ChatGPT login, two file writes and same-thread resume across processes; [evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/codex-harness.md) |
 
 Use Node.js 22 or newer and `npm ci` at the repository root before a listed command.
 Each command packs the package into an independent exported project; the root
