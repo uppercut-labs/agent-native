@@ -22,6 +22,10 @@ All notable changes will be recorded here.
 - State plainly in the README and the guides what the 1.1.0 and 1.2.0 entry points do and where they stop, and remove the stale claims that their source was outside the default branch.
 - Install the packed archive into each readability example without dropping that example's lockfile, so the fixture matrix builds with the locked framework toolchain. Nuxt 4.6.4 failed to build its server bundle when Vite resolved to 8.4.1 outside the lock.
 
+## 1.2.1 — npm release (December 20, 2026)
+
+- The 1.2 line's patch, published under the `line-1.2` dist-tag from the `release-1.2` branch. The package no longer includes `docs/evidence/`, and its guides link to the repository copy. The code and every entry point are unchanged from 1.2.0.
+
 ## 1.2.0 — npm release (November 2026)
 
 - Add the `@uppercut-labs/agent-native/ui` subpaths: a bounded A2UI 1.0 custom-catalog state engine with a JSONL decoder (`/ui`), review queue, parameter explorer and media annotation builders (`/ui/patterns`), capability-to-view registration for MCP Apps (`/ui/presentation`), a host-mediated action port (`/ui/mcp`), a React renderer for an application-supplied element factory (`/ui/react`), a DOM preview renderer (`/ui/dom`) and light and dark theme styles (`/ui/styles`).
