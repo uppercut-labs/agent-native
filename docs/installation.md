@@ -2,13 +2,13 @@
 
 To wrap a working site’s existing operation, follow [adopt an existing site](adopt-existing-site.md).
 
-Agent Native `1.4.0` requires Node.js 22 or newer. Install the package and only the peers your application imports:
+Agent Native `1.4.1` requires Node.js 22 or newer. Install the package and only the peers your application imports:
 
 ```sh
-npm install @uppercut-labs/agent-native@1.4.0
+npm install @uppercut-labs/agent-native@1.4.1
 ```
 
-The published 1.4.0 package adds [MCP over stdio](mcp-stdio.md); 1.3.0 added the [Cursor harness adapter](harness-cursor.md), 1.2.0 added [UI subpaths](mcp-apps.md#interactive-ui-patterns-e13) and 1.1.0 added the [site-publication executable](site-publication.md) and `/publication` API. The `main` branch builds 1.4.0 (MCP over stdio merged in [PR #17](https://github.com/uppercut-labs/agent-native/pull/17)). Install from npm rather than a GitHub tag.
+The published 1.4.1 package leaves the `docs/evidence/` build notes out of the archive; they stay in the repository, where the guides link to them. 1.4.0 added [MCP over stdio](mcp-stdio.md), 1.3.0 added the [Cursor harness adapter](harness-cursor.md), 1.2.0 added [UI subpaths](mcp-apps.md#interactive-ui-patterns-e13) and 1.1.0 added the [site-publication executable](site-publication.md) and `/publication` API. The `main` branch builds 1.4.1 (MCP over stdio merged in [PR #17](https://github.com/uppercut-labs/agent-native/pull/17)). Install from npm rather than a GitHub tag.
 
 If you intentionally need the **older 1.0.1 release**, its public GitHub archive can be installed separately. In a disposable directory, download and verify both release files before installing that archive:
 
@@ -85,7 +85,7 @@ The root, contracts, composition, registry, executor, browser, HTTP, CLI and ini
 
 The package does not install optional peers automatically. Application-owned routes, client libraries, framework adapters and deployment hosts remain separate. For example, the Astro on-demand fixture also installs @astrojs/node; the Next fixture installs Next and React. The browser-only E06 fixture installs Zod for its own schema and has no MCP server dependency.
 
-Run npm run check:portability from this repository to build, pack, install in a fresh core/browser consumer, verify that optional adapters are absent, and smoke-test the application-owned CLI adapter. See the [UAN-022 measured evidence](evidence/UAN-022-package-portability.md) for the environment, sizes and Worker fixture result.
+Run npm run check:portability from this repository to build, pack, install in a fresh core/browser consumer, verify that optional adapters are absent, and smoke-test the application-owned CLI adapter. See the [UAN-022 measured evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/UAN-022-package-portability.md) for the environment, sizes and Worker fixture result.
 
 ## Check a fresh consumer
 

@@ -2,6 +2,11 @@
 
 All notable changes will be recorded here.
 
+## 1.4.1 — npm release (December 20, 2026)
+
+- The package no longer includes `docs/evidence/`. Those build and verification notes stay in the repository, and the packaged guides and README link to them there. `npm run check:portability` fails if a packed archive includes `docs/evidence/` again.
+- The code and every entry point are unchanged from 1.4.0.
+
 ## 1.4.0 — npm release (December 11, 2026)
 
 - Add `@uppercut-labs/agent-native/mcp/stdio` with `serveMcpStdio`, a local MCP server over stdio built on the official SDK's `serveStdio`. It serves clients that open with the 2025 `initialize` handshake and clients that open with a 2026-07-28 envelope, such as Codex 0.175, from the same tool projection as the HTTP adapter. It requires an explicit `resolveExecutionContext`, lists public reads only, and writes nothing but protocol messages to stdout ([guide](docs/mcp-stdio.md), [Codex evidence](docs/evidence/MCP-STDIO-codex.md)).

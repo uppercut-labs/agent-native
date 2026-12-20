@@ -9,11 +9,11 @@ To expose a real operation from a working app, start with [adopt an existing sit
 For a coding assistant, use [the portable skill or standalone prompt](docs/for-agents.md).
 Node.js 22+ is required. Every entry point is stable under SemVer: a breaking change needs a new
 major version. See [stability](docs/stability.md). The package
-ships importable capability APIs and an app-owned CLI runner. Version 1.1.0 added a [site publication CLI](docs/site-publication.md) for reviewed public content and [eight native framework examples](docs/readability-frameworks.md); version 1.2.0 added [interactive UI patterns](docs/mcp-apps.md#interactive-ui-patterns-e13) that run as MCP App views; version 1.3.0 added a [Cursor harness adapter](docs/harness-cursor.md); version 1.4.0 adds [MCP over stdio](docs/mcp-stdio.md) for command-line servers.
+ships importable capability APIs and an app-owned CLI runner. Version 1.1.0 added a [site publication CLI](docs/site-publication.md) for reviewed public content and [eight native framework examples](docs/readability-frameworks.md); version 1.2.0 added [interactive UI patterns](docs/mcp-apps.md#interactive-ui-patterns-e13) that run as MCP App views; version 1.3.0 added a [Cursor harness adapter](docs/harness-cursor.md); version 1.4.0 added [MCP over stdio](docs/mcp-stdio.md) for command-line servers.
 
-## 1.4.0 on npm
+## 1.4.1 on npm
 
-`@uppercut-labs/agent-native@1.4.0` is published to npm. Install it with `npm install @uppercut-labs/agent-native@1.4.0`. This release adds `/mcp/stdio`, which serves the same MCP tools over stdin and stdout for a command-line server that an MCP client starts, including clients such as Codex 0.175 that open with the 2026-07-28 protocol ([guide](docs/mcp-stdio.md)). Version 1.3.0 added `/harness/cursor`, an adapter for local and cloud Cursor agents built on the Cursor TypeScript SDK ([guide](docs/harness-cursor.md)), and made every entry point stable under SemVer. Version 1.2.0 added the `/ui` subpaths: a review queue, a probability explorer and a media annotation view built on a bounded A2UI 1.0 catalog (a subset, not full A2UI conformance), with a React renderer and MCP Apps presentation ([E13](docs/mcp-apps.md#interactive-ui-patterns-e13)). Version 1.1.0 added the `/publication` API and `agent-native-site` executable for reviewed public site content, plus [eight runnable framework integrations](docs/readability-frameworks.md). Read the [site publication guide](docs/site-publication.md) before using either. The source for both releases is on the default `main` branch ([PR #10](https://github.com/uppercut-labs/agent-native/pull/10) merged on 2026-11-21). A registry release does not by itself establish hosted compatibility or production deployment approval.
+`@uppercut-labs/agent-native@1.4.1` is published to npm. Install it with `npm install @uppercut-labs/agent-native@1.4.1`. It is 1.4.0 without the `docs/evidence/` build notes, which stay in this repository. Version 1.4.0 added `/mcp/stdio`, which serves the same MCP tools over stdin and stdout for a command-line server that an MCP client starts, including clients such as Codex 0.175 that open with the 2026-07-28 protocol ([guide](docs/mcp-stdio.md)). Version 1.3.0 added `/harness/cursor`, an adapter for local and cloud Cursor agents built on the Cursor TypeScript SDK ([guide](docs/harness-cursor.md)), and made every entry point stable under SemVer. Version 1.2.0 added the `/ui` subpaths: a review queue, a probability explorer and a media annotation view built on a bounded A2UI 1.0 catalog (a subset, not full A2UI conformance), with a React renderer and MCP Apps presentation ([E13](docs/mcp-apps.md#interactive-ui-patterns-e13)). Version 1.1.0 added the `/publication` API and `agent-native-site` executable for reviewed public site content, plus [eight runnable framework integrations](docs/readability-frameworks.md). Read the [site publication guide](docs/site-publication.md) before using either. The source for both releases is on the default `main` branch ([PR #10](https://github.com/uppercut-labs/agent-native/pull/10) merged on 2026-11-21). A registry release does not by itself establish hosted compatibility or production deployment approval.
 
 ## Current scope
 
@@ -93,7 +93,7 @@ with browser bindings; public reads are exposed by default, while protected tool
 projection policy and are still authorized on every call. Unit and example fixtures use a simulated
 API. E01 and E06 also passed against native WebMCP in Chrome 155 with its opt-in `WebMCP` feature; no
 shipping browser agent is claimed. See [the browser guide](docs/browser.md) and the
-[native Chrome evidence](docs/evidence/UAN-023-native-webmcp-chrome.md).
+[native Chrome evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/UAN-023-native-webmcp-chrome.md).
 
 ## Astro sites
 
@@ -102,7 +102,7 @@ entry with Astro's page-script hook and validates the selected static or on-dema
 installs a server adapter. E01 remains wholly static; E02 uses application-owned Astro endpoints and
 the official Node standalone adapter while retaining prerendered pages and navigation. See
 [static-site guidance](docs/static-sites.md), [framework support](docs/frameworks.md), and
-[UAN-007 evidence](docs/evidence/UAN-007-astro.md).
+[UAN-007 evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/UAN-007-astro.md).
 
 ## Next.js App Router
 
@@ -111,7 +111,7 @@ Node-runtime route exports without importing Next into core or Astro consumers. 
 code lives at `next/browser` and resyncs explicitly from `usePathname()` while preserving a normal
 browser fallback. E03 retains its pre-integration fixture and verifies a generated, locked
 after-state. See [Next.js App Router](docs/next.md) and
-[UAN-014 evidence](docs/evidence/UAN-014-next.md).
+[UAN-014 evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/UAN-014-next.md).
 
 ## Remote MCP
 
@@ -165,11 +165,11 @@ npm run check
 The schema spike checks album lookup and unit conversion input/output shapes with Zod 4, then
 validates exported draft-2020-12 schemas independently with Ajv. JSON Schema projection throws for
 transforms that cannot be represented faithfully. The official MCP server SDK is an optional peer required by the isolated MCP adapter; the
-official MCP client SDK is pinned for the local protocol fixture only. See [UAN-008 sidecar evidence](docs/evidence/UAN-008-worker-sidecar.md) for host/origin controls, revision matching, and local-only limits.
+official MCP client SDK is pinned for the local protocol fixture only. See [UAN-008 sidecar evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/UAN-008-worker-sidecar.md) for host/origin controls, revision matching, and local-only limits.
 
 ## Status
 
-Version `1.4.0` is published to npm under MIT; its source is on the default `main` branch. Every entry point follows semantic versioning; see [stability](docs/stability.md) and [upgrading from 0.1.x](docs/upgrading-to-1.0.md). UAN-002 local acceptance and limitations are in
+Version `1.4.1` is published to npm under MIT; its source is on the default `main` branch. Every entry point follows semantic versioning; see [stability](docs/stability.md) and [upgrading from 0.1.x](docs/upgrading-to-1.0.md). UAN-002 local acceptance and limitations are in
 [UAN-002 evidence](https://github.com/uppercut-labs/agent-native/blob/main/evidence/UAN-002.md); pinned tool versions and upstream references are in [VERSION-EVIDENCE.md](https://github.com/uppercut-labs/agent-native/blob/main/VERSION-EVIDENCE.md).
-The current init acceptance and limits are in [UAN-009 evidence](docs/evidence/UAN-009-init.md).
-The local trusted-auth and grant acceptance is in [UAN-010 evidence](docs/evidence/UAN-010-auth.md).
+The current init acceptance and limits are in [UAN-009 evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/UAN-009-init.md).
+The local trusted-auth and grant acceptance is in [UAN-010 evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/UAN-010-auth.md).
