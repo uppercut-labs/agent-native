@@ -53,6 +53,11 @@ try {
       assert.match(file.path, /^(?:dist\/|bin\/|docs\/|LICENSE$|README\.md$|package\.json$)/);
     }
   }
+  assert.deepEqual(
+    pack.files.map((file) => file.path).filter((file) => file.startsWith('docs/evidence/')),
+    [],
+    'docs/evidence/ stays in the repository and must not be packed',
+  );
   const packedPaths = new Set(pack.files.map((file) => file.path));
   for (const [source] of agentResources)
     assert.ok(packedPaths.has(source), `Missing packed handoff: ${source}`);

@@ -62,8 +62,8 @@ future deployment would need operator-selected host/origin values and a separate
 Wrangler deploy; this slice intentionally runs only Wrangler local mode and dry-run bundle inspection.
 See [E01 Astro](https://github.com/uppercut-labs/agent-native/blob/main/examples/e01-album-catalog/project/README.md),
 [E04 Worker sidecar](https://github.com/uppercut-labs/agent-native/blob/main/examples/e04-worker-sidecar/project/README.md),
-[UAN-007 evidence](evidence/UAN-007-astro.md), and
-[UAN-008 evidence](evidence/UAN-008-worker-sidecar.md).
+[UAN-007 evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/UAN-007-astro.md), and
+[UAN-008 evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/UAN-008-worker-sidecar.md).
 
 ## Same-origin on-demand endpoints
 

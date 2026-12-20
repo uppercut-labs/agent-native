@@ -183,7 +183,7 @@ fresh consumer without the SDK and checks the missing-SDK message.
 
 The local live proof passed on 2026-12-06 with `composer-2.5` (standard variant, `fast=false`)
 on Apple silicon macOS with the default `local.sandbox: true`; the
-[evidence](evidence/cursor-harness.md) records the result. To opt into real inference and
+[evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/cursor-harness.md) records the result. To opt into real inference and
 Cursor usage in a disposable local workspace:
 
 ```sh
@@ -197,5 +197,5 @@ The script reads the key and hands it to the adapter. It creates `proof.txt` wit
 `hello Cursor`, then prints normalized evidence and removes its workspace. Regular checks
 never launch it. Cloud operation is not exercised: during this proof the cloud run was refused with
 `usage_limit_exceeded`.
-The local sandbox was checked on Apple silicon macOS only; Windows is not exercised. See [version evidence](evidence/cursor-harness.md) and the
+The local sandbox was checked on Apple silicon macOS only; Windows is not exercised. See [version evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/cursor-harness.md) and the
 [Cursor SDK documentation](https://cursor.com/docs/api/sdk/typescript).
