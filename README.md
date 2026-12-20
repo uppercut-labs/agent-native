@@ -11,9 +11,9 @@ Node.js 22+ is required. Eleven entry points are stable under SemVer; browser, f
 and harness integrations are experimental. See [stability](docs/stability.md). The package
 ships importable capability APIs and an app-owned CLI runner. Version 1.1.0 added an experimental [site publication CLI](docs/site-publication.md) and [eight native framework examples](docs/readability-frameworks.md); version 1.2.0 adds experimental [interactive UI patterns](docs/mcp-apps.md#interactive-ui-patterns-e13) that run as MCP App views.
 
-## 1.2.0 on npm
+## 1.2.1 on npm
 
-`@uppercut-labs/agent-native@1.2.0` is published to npm. Install it with `npm install @uppercut-labs/agent-native@1.2.0`. This release adds **experimental** `/ui` subpaths: a review queue, a probability explorer and a media annotation view built on a bounded A2UI 1.0 catalog, with a React renderer and MCP Apps presentation ([E13](docs/mcp-apps.md#interactive-ui-patterns-e13)). Version 1.1.0 added the **experimental** `/publication` API and `agent-native-site` executable for reviewed public site content, plus [eight runnable framework integrations](docs/readability-frameworks.md). Read the [site publication guide](docs/site-publication.md) before using either. The source changes are still in [PR #10](https://github.com/uppercut-labs/agent-native/pull/10), not the default `main` branch; examples and build commands in this checkout apply to the 1.2.0 feature branch. A registry release does not by itself establish hosted compatibility or production deployment approval.
+`@uppercut-labs/agent-native@1.2.1` is published to npm. Install it with `npm install @uppercut-labs/agent-native@1.2.1`. It is 1.2.0 without the `docs/evidence/` build notes, which stay in the repository. Version 1.2.0 added **experimental** `/ui` subpaths: a review queue, a probability explorer and a media annotation view built on a bounded A2UI 1.0 catalog, with a React renderer and MCP Apps presentation ([E13](docs/mcp-apps.md#interactive-ui-patterns-e13)). Version 1.1.0 added the **experimental** `/publication` API and `agent-native-site` executable for reviewed public site content, plus [eight runnable framework integrations](docs/readability-frameworks.md). Read the [site publication guide](docs/site-publication.md) before using either. The source changes are still in [PR #10](https://github.com/uppercut-labs/agent-native/pull/10), not the default `main` branch; examples and build commands in this checkout apply to the 1.2.0 feature branch. A registry release does not by itself establish hosted compatibility or production deployment approval.
 
 ## Current scope
 
@@ -89,7 +89,7 @@ with browser bindings; public reads are exposed by default, while protected tool
 projection policy and are still authorized on every call. Unit and example fixtures use a simulated
 API. E01 and E06 also passed against native WebMCP in Chrome 155 with its opt-in `WebMCP` feature; no
 shipping browser agent is claimed. See [the browser guide](docs/browser.md) and the
-[native Chrome evidence](docs/evidence/UAN-023-native-webmcp-chrome.md).
+[native Chrome evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/UAN-023-native-webmcp-chrome.md).
 
 ## Astro sites
 
@@ -98,7 +98,7 @@ entry with Astro's page-script hook and validates the selected static or on-dema
 installs a server adapter. E01 remains wholly static; E02 uses application-owned Astro endpoints and
 the official Node standalone adapter while retaining prerendered pages and navigation. See
 [static-site guidance](docs/static-sites.md), [framework support](docs/frameworks.md), and
-[UAN-007 evidence](docs/evidence/UAN-007-astro.md).
+[UAN-007 evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/UAN-007-astro.md).
 
 ## Next.js App Router
 
@@ -107,7 +107,7 @@ Node-runtime route exports without importing Next into core or Astro consumers. 
 code lives at `next/browser` and resyncs explicitly from `usePathname()` while preserving a normal
 browser fallback. E03 retains its pre-integration fixture and verifies a generated, locked
 after-state. See [Next.js App Router](docs/next.md) and
-[UAN-014 evidence](docs/evidence/UAN-014-next.md).
+[UAN-014 evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/UAN-014-next.md).
 
 ## Remote MCP
 
@@ -155,11 +155,11 @@ npm run check
 The schema spike checks album lookup and unit conversion input/output shapes with Zod 4, then
 validates exported draft-2020-12 schemas independently with Ajv. JSON Schema projection throws for
 transforms that cannot be represented faithfully. The official MCP server SDK is an optional peer required by the isolated MCP adapter; the
-official MCP client SDK is pinned for the local protocol fixture only. See [UAN-008 sidecar evidence](docs/evidence/UAN-008-worker-sidecar.md) for host/origin controls, revision matching, and local-only limits.
+official MCP client SDK is pinned for the local protocol fixture only. See [UAN-008 sidecar evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/UAN-008-worker-sidecar.md) for host/origin controls, revision matching, and local-only limits.
 
 ## Status
 
-Version `1.2.0` is published to npm under MIT; the corresponding source builds on [PR #10](https://github.com/uppercut-labs/agent-native/pull/10) rather than the default `main` branch. Stable entry points follow semantic versioning; see [stability](docs/stability.md) and [upgrading from 0.1.x](docs/upgrading-to-1.0.md). UAN-002 local acceptance and limitations are in
+Version `1.2.1` is published to npm under MIT; the corresponding source builds on [PR #10](https://github.com/uppercut-labs/agent-native/pull/10) rather than the default `main` branch. Stable entry points follow semantic versioning; see [stability](docs/stability.md) and [upgrading from 0.1.x](docs/upgrading-to-1.0.md). UAN-002 local acceptance and limitations are in
 [UAN-002 evidence](https://github.com/uppercut-labs/agent-native/blob/main/evidence/UAN-002.md); pinned tool versions and upstream references are in [VERSION-EVIDENCE.md](https://github.com/uppercut-labs/agent-native/blob/main/VERSION-EVIDENCE.md).
-The current init acceptance and limits are in [UAN-009 evidence](docs/evidence/UAN-009-init.md).
-The local trusted-auth and grant acceptance is in [UAN-010 evidence](docs/evidence/UAN-010-auth.md).
+The current init acceptance and limits are in [UAN-009 evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/UAN-009-init.md).
+The local trusted-auth and grant acceptance is in [UAN-010 evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/UAN-010-auth.md).
