@@ -2,6 +2,11 @@
 
 All notable changes will be recorded here.
 
+## 1.2.1 — npm release (December 20, 2026)
+
+- The package no longer includes `docs/evidence/`. Those build and verification notes stay in the repository, and the packaged guides and README link to them there. `npm run check:portability` fails if a packed archive includes `docs/evidence/` again.
+- The code and every entry point are unchanged from 1.2.0.
+
 ## 1.2.0 — npm release (November 2026)
 
 - Add experimental `@uppercut-labs/agent-native/ui` subpaths: a bounded A2UI 1.0 custom-catalog state engine with a JSONL decoder (`/ui`), review queue, parameter explorer and media annotation builders (`/ui/patterns`), capability-to-view registration for MCP Apps (`/ui/presentation`), a host-mediated action port (`/ui/mcp`), a React renderer for an application-supplied element factory (`/ui/react`), a DOM preview renderer (`/ui/dom`) and light and dark theme styles (`/ui/styles`).
