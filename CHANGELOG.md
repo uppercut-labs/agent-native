@@ -2,6 +2,11 @@
 
 All notable changes will be recorded here.
 
+## 1.4.2 - npm release (December 22, 2026)
+
+- Releases now upload to npm from GitHub through trusted publishing. Publishing a GitHub release with the packed tarball attached starts `.github/workflows/publish.yml`, which uploads that tarball with no npm token and no approval step.
+- The code and every entry point are unchanged from 1.4.1.
+
 ## 1.4.1 — npm release (December 20, 2026)
 
 - The package no longer includes `docs/evidence/`. Those build and verification notes stay in the repository, and the packaged guides and README link to them there. `npm run check:portability` fails if a packed archive includes `docs/evidence/` again.
