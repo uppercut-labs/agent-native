@@ -1,6 +1,6 @@
 {
   "name": "@uppercut-labs/agent-native",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "license": "MIT",
   "description": "Typed, permission-checked capability contracts with HTTP, CLI and MCP adapters, browser and framework integrations, site publication, programmatic harness adapters and interactive UI patterns.",
   "repository": {
@@ -122,6 +122,10 @@
       "types": "./dist/harness-cursor.d.ts",
       "import": "./dist/harness-cursor.js"
     },
+    "./security": {
+      "types": "./dist/security.d.ts",
+      "import": "./dist/security.js"
+    },
     "./publication": {
       "types": "./dist/publication.d.ts",
       "import": "./dist/publication.js"
@@ -186,12 +190,14 @@
     "check:api": "node scripts/check-api.mjs",
     "proof:codex": "npm run build && node scripts/check-codex-harness.mjs",
     "proof:cursor": "npm run build && node scripts/check-cursor-harness.mjs",
+    "measure:injection": "npm run build && node scripts/measure-injection.mjs",
     "check:isolated-examples": "node scripts/check-isolated-exports.mjs",
     "check:adoption": "node scripts/check-adoption-consumer.mjs",
     "check:ui": "npm run build && tsc -p tsconfig.ui-core.json && tsc -p tsconfig.ui-react.json && node scripts/generate-ui-catalog.mjs --check && node --test test/ui-candidate-*.test.mjs test/ui-a2ui-schema.test.mjs test/ui-react19.test.mjs && node scripts/check-ui-isolation.mjs",
     "example:e13": "node scripts/check-example.mjs e13-ui-patterns"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "@biomejs/biome": "2.5.15",
     "@modelcontextprotocol/client": "2.3.0",
     "@modelcontextprotocol/ext-apps": "2.0.3",

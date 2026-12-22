@@ -2,6 +2,13 @@
 
 All notable changes will be recorded here.
 
+## 1.5.0 - npm release (December 25, 2026)
+
+- Add `@uppercut-labs/agent-native/security`, which tests whether an agent carries out instructions planted in the content it reads. `runInjectionScenario` gives your agent a task with mock tools, records every tool call, and scores three things separately: behavior, the agent's own explanation, and the operator's instructions. It ships nine versioned scenarios across web pages, documents and MCP tool results, and `defineInjectionScenario` for your own ([guide](docs/security-evaluation.md)).
+- Add `summarizeInjectionResults` and `estimateRate`, which report rates with 95% intervals and leave out runs that never read the planted text, and `UNTRUSTED_CONTENT_POLICY`, a short system-prompt policy.
+- Add the opt-in `npm run measure:injection`, which runs the scenarios against a Claude model with your own API key. Regular checks never call a model. The guide has results for Claude Haiku 5.5 and Haiku 4.5.
+- Every existing entry point is unchanged.
+
 ## 1.4.2 - npm release (December 22, 2026)
 
 - Releases now upload to npm from GitHub through trusted publishing. Publishing a GitHub release with the packed tarball attached starts `.github/workflows/publish.yml`, which uploads that tarball with no npm token and no approval step.

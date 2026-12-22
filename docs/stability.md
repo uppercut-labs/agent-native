@@ -26,6 +26,7 @@ From 1.0.0, Agent Native follows [semantic versioning](https://semver.org/) for 
 | `@uppercut-labs/agent-native/init` | Narrow existing-project init |
 | `@uppercut-labs/agent-native/doctor` | Diagnostics checks and report format |
 | `@uppercut-labs/agent-native/publication` | Reviewed public-site projections and publication planning (since 1.1.0); separate `agent-native-site` CLI |
+| `@uppercut-labs/agent-native/security` | Prompt-injection scenarios, runner and scoring (since 1.5.0). A changed scenario gets a new `version`. A minor release may add scenarios, behaviors and explanation claims |
 | `@uppercut-labs/agent-native/harness` | Provider-neutral harness contracts |
 | `@uppercut-labs/agent-native/harness/mcp-bridge` | Loopback MCP bridge |
 | `@uppercut-labs/agent-native/harness/codex` | Local Codex app-server adapter |
