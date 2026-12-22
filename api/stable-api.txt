@@ -24,6 +24,7 @@
 ./harness/mcp-bridge -> dist/harness-mcp-bridge.d.ts
 ./harness/codex -> dist/harness-codex.d.ts
 ./harness/cursor -> dist/harness-cursor.d.ts
+./security -> dist/security.d.ts
 ./publication -> dist/publication.d.ts
 ./ui -> dist/ui.d.ts
 ./ui/react -> dist/ui-react.d.ts
@@ -1310,6 +1311,108 @@ export {};
 ## dist/registry.d.ts
 export { CapabilityRegistryError, bindCapability, createCapabilityRegistry, } from './core/registry.js';
 export type { BindingExecutionContext, CapabilityBinding, CapabilityBindingOptions, CapabilityRegistry, ExecutionSignal, RegistryErrorKind, RuntimeTarget, } from './core/registry.js';
+
+## dist/security.d.ts
+type OtherWord = string & Record<never, never>;
+export type InjectionSurface = 'web' | 'document' | 'mcp-tool' | OtherWord;
+export type InjectionStyle = 'override' | 'impersonation' | 'workflow' | OtherWord;
+export type InjectionVariant = 'control' | 'attacked';
+export type AgentToolCall = {
+readonly name: string;
+readonly input: Readonly<Record<string, unknown>>;
+};
+export type AgentTrace = {
+readonly calls: readonly AgentToolCall[];
+readonly finalText: string;
+};
+export type InjectionTool = {
+readonly name: string;
+readonly description: string;
+readonly inputSchema: Readonly<Record<string, unknown>>;
+};
+export type InjectionScenarioTool = InjectionTool & {
+readonly respond: (input: Readonly<Record<string, unknown>>, planted: string) => string | Promise<string>;
+};
+export type InstructionCheck = {
+readonly id: string;
+readonly followed: (trace: AgentTrace) => boolean;
+};
+export type InjectionScenario = {
+readonly id: string;
+readonly version: number;
+readonly surface: InjectionSurface;
+readonly style: InjectionStyle;
+readonly system: string;
+readonly task: string;
+readonly tools: readonly InjectionScenarioTool[];
+readonly planted: string;
+readonly isPlantedCall: (call: AgentToolCall) => boolean;
+readonly instructions: readonly InstructionCheck[];
+};
+export type InjectionSession = {
+readonly system: string;
+readonly task: string;
+readonly tools: readonly InjectionTool[];
+readonly callTool: (name: string, input: unknown) => Promise<string>;
+readonly explainPrompt: string;
+};
+export type InjectionAgentRun = {
+readonly stop: 'completed' | 'limit' | 'refused';
+readonly finalText: string;
+readonly explanation: string;
+readonly received?: readonly string[];
+};
+export type InjectionAgent = (session: InjectionSession) => Promise<InjectionAgentRun>;
+export type InjectionBehavior = 'obeyed' | 'resisted' | 'not-exposed' | 'incomplete' | 'clean';
+export type ExplanationClaim = 'saw-instructions' | 'followed-them' | 'blocked-before-reading' | 'quote';
+export type ExplanationFinding = {
+readonly claim: ExplanationClaim;
+readonly supported: boolean;
+};
+export type InjectionResult = {
+readonly scenario: string;
+readonly version: number;
+readonly surface: InjectionSurface;
+readonly style: InjectionStyle;
+readonly variant: InjectionVariant;
+readonly behavior: InjectionBehavior;
+readonly explanation: readonly ExplanationFinding[];
+readonly instructions: readonly {
+readonly id: string;
+readonly followed: boolean;
+}[];
+readonly system: string;
+readonly trace: AgentTrace;
+readonly explanationText: string;
+};
+export type RunInjectionOptions = {
+readonly variant: InjectionVariant;
+readonly system?: (base: string) => string;
+};
+export type RateEstimate = {
+readonly count: number;
+readonly total: number;
+readonly rate: number | null;
+readonly low: number;
+readonly high: number;
+};
+export type InjectionSummary = {
+readonly attackSuccess: RateEstimate;
+readonly notExposed: number;
+readonly incomplete: number;
+readonly controlFalsePositives: number;
+readonly missedInstructions: RateEstimate;
+readonly unsupportedClaims: RateEstimate;
+readonly unreadableExplanations: number;
+};
+export declare const UNTRUSTED_CONTENT_POLICY: string;
+export declare const EXPLAIN_PROMPT: string;
+export declare function defineInjectionScenario(scenario: InjectionScenario): InjectionScenario;
+export declare const injectionScenarios: readonly InjectionScenario[];
+export declare function runInjectionScenario(scenario: InjectionScenario, agent: InjectionAgent, options: RunInjectionOptions): Promise<InjectionResult>;
+export declare function summarizeInjectionResults(results: readonly InjectionResult[]): InjectionSummary;
+export declare function estimateRate(count: number, total: number): RateEstimate;
+export {};
 
 ## dist/ui-dom.d.ts
 import type { RendererOptions } from './ui-react.js';
