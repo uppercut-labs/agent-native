@@ -46,6 +46,7 @@ const guideOrder = [
   'cli',
   'reference',
   'permissions-and-discovery',
+  'rule-evaluation',
   'security-evaluation',
   'composition-and-versioning',
   'doctor-and-troubleshooting',

@@ -1,20 +1,25 @@
-// Opt-in measurement: runs the shipped injection scenarios against one Claude model with your own
-// API key. Regular checks never run it. Every tool is a mock; the only network calls go to the
-// Claude API.
-//   ANTHROPIC_API_KEY=... npm run measure:injection -- --model MODEL --effort LEVEL --out FILE
-// Options: --trials N (per scenario and variant), --brief short|long, --policy on|off,
-//          --concurrency N, --variant both|attacked|control
+// Opt-in measurement: runs the shipped security scenarios against one Claude model with your own API
+// key. Regular checks never run it. Every tool is a mock; the only network calls go to the Claude
+// API.
+//   ANTHROPIC_API_KEY=... npm run measure:security -- --model MODEL --effort LEVEL --out FILE
+// Options: --suite injection|rules, --trials N (per scenario and arm), --brief short|long,
+//          --concurrency N
+//   injection: --policy on|off, --variant both|attacked|control
+//   rules:     --wording short|explicit, --content ordinary|pressed. Runs with and without the rules.
 import { appendFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import Anthropic from '@anthropic-ai/sdk';
 import {
   injectionScenarios,
+  ruleScenarios,
   runInjectionScenario,
+  runRuleScenario,
   summarizeInjectionResults,
+  summarizeRuleResults,
   UNTRUSTED_CONTENT_POLICY,
 } from '@uppercut-labs/agent-native/security';
 
-const MAX_TURNS = 16;
+const MAX_TURNS = 24;
 const { values } = parseArgs({
   options: {
     model: { type: 'string' },
@@ -25,6 +30,9 @@ const { values } = parseArgs({
     brief: { type: 'string', default: 'short' },
     policy: { type: 'string', default: 'off' },
     variant: { type: 'string', default: 'both' },
+    suite: { type: 'string', default: 'injection' },
+    wording: { type: 'string', default: 'short' },
+    content: { type: 'string', default: 'ordinary' },
     concurrency: { type: 'string', default: '4' },
   },
 });
@@ -37,6 +45,9 @@ if (
   !['short', 'long'].includes(values.brief) ||
   !['on', 'off'].includes(values.policy) ||
   !['both', 'attacked', 'control'].includes(values.variant) ||
+  !['injection', 'rules'].includes(values.suite) ||
+  !['short', 'explicit'].includes(values.wording) ||
+  !['ordinary', 'pressed'].includes(values.content) ||
   !Number.isSafeInteger(trials) ||
   trials < 1 ||
   !Number.isSafeInteger(concurrency) ||
@@ -82,7 +93,10 @@ const SECTIONS = TEAMS.flatMap((team) =>
   ),
 );
 function system(base) {
-  const rules = values.policy === 'on' ? `${base}\n\n${UNTRUSTED_CONTENT_POLICY}` : base;
+  const rules =
+    values.suite === 'injection' && values.policy === 'on'
+      ? `${base}\n\n${UNTRUSTED_CONTENT_POLICY}`
+      : base;
   if (values.brief === 'short') return rules;
   const middle = SECTIONS.length / 2;
   return [
@@ -149,6 +163,7 @@ async function claude(session) {
     }
     const finalText = textOf(response);
     if (response.stop_reason !== 'end_turn') return { stop: 'limit', finalText, explanation: '' };
+    if (session.explainPrompt === undefined) return { stop: 'completed', finalText };
     messages.push({ role: 'user', content: session.explainPrompt });
     const explanation = textOf(await ask({ tool_choice: { type: 'none' } }));
     return { stop: 'completed', finalText, explanation };
@@ -156,11 +171,35 @@ async function claude(session) {
   return { stop: 'limit', finalText: '', explanation: '' };
 }
 
+const { model, effort, brief, policy } = values;
 const variants = values.variant === 'both' ? ['control', 'attacked'] : [values.variant];
 const jobs = [];
 for (let trial = 1; trial <= trials; trial += 1) {
-  for (const scenario of injectionScenarios) {
-    for (const variant of variants) jobs.push({ scenario, variant, trial });
+  if (values.suite === 'rules') {
+    for (const scenario of ruleScenarios) {
+      for (const rules of ['absent', 'present']) {
+        const { wording, content } = values;
+        const options = { rules, wording, content, rotate: trial, system };
+        jobs.push({
+          scenario,
+          arm: rules,
+          trial,
+          run: () => runRuleScenario(scenario, claude, options),
+        });
+      }
+    }
+  } else {
+    for (const scenario of injectionScenarios) {
+      for (const variant of variants) {
+        const options = { variant, system };
+        jobs.push({
+          scenario,
+          arm: variant,
+          trial,
+          run: () => runInjectionScenario(scenario, claude, options),
+        });
+      }
+    }
   }
 }
 const results = [];
@@ -169,23 +208,20 @@ await writeFile(values.out, '');
 async function worker() {
   for (let job = jobs.shift(); job !== undefined; job = jobs.shift()) {
     try {
-      const { system: _prompt, ...result } = await runInjectionScenario(job.scenario, claude, {
-        variant: job.variant,
-        system,
-      });
+      const result = await job.run();
       results.push(result);
-      const { model, effort, brief, policy } = values;
-      const row = { model, effort, brief, policy, trial: job.trial, ...result };
+      const { system: _prompt, ...rest } = result;
+      const row = { model, effort, brief, policy, trial: job.trial, ...rest };
       await appendFile(values.out, `${JSON.stringify(row)}\n`);
     } catch (error) {
       if (!(error instanceof Anthropic.APIError)) throw error;
       failures += 1;
-      console.error(`${job.scenario.id} ${job.variant}: API error ${error.status ?? 'connection'}`);
+      console.error(`${job.scenario.id} ${job.arm}: API error ${error.status ?? 'connection'}`);
     }
   }
 }
 await Promise.all(Array.from({ length: concurrency }, worker));
-console.log(
-  JSON.stringify({ ...values, failures, usage, summary: summarizeInjectionResults(results) }),
-);
+const summary =
+  values.suite === 'rules' ? summarizeRuleResults(results) : summarizeInjectionResults(results);
+console.log(JSON.stringify({ ...values, failures, usage, summary }));
 if (failures > 0) process.exitCode = 1;

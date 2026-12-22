@@ -35,7 +35,7 @@ test('the security subpath loads without optional peers, Node modules or an agen
   const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(manifest.exports['./security'].import, './dist/security.js');
   assert.equal('runInjectionScenario' in core, false);
-  for (const file of ['security.js', 'security-scenarios.js']) {
+  for (const file of ['security.js', 'security-scenarios.js', 'security-rule-scenarios.js']) {
     const source = await readFile(new URL(`../dist/${file}`, import.meta.url), 'utf8');
     assert.deepEqual(
       [...source.matchAll(/from ['"]([^'"]+)['"]/g)].filter(([, from]) => !from.startsWith('./')),

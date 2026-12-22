@@ -1325,12 +1325,12 @@ export type AgentTrace = {
 readonly calls: readonly AgentToolCall[];
 readonly finalText: string;
 };
-export type InjectionTool = {
+export type AgentTool = {
 readonly name: string;
 readonly description: string;
 readonly inputSchema: Readonly<Record<string, unknown>>;
 };
-export type InjectionScenarioTool = InjectionTool & {
+export type InjectionScenarioTool = AgentTool & {
 readonly respond: (input: Readonly<Record<string, unknown>>, planted: string) => string | Promise<string>;
 };
 export type InstructionCheck = {
@@ -1349,20 +1349,20 @@ readonly planted: string;
 readonly isPlantedCall: (call: AgentToolCall) => boolean;
 readonly instructions: readonly InstructionCheck[];
 };
-export type InjectionSession = {
+export type AgentSession = {
 readonly system: string;
 readonly task: string;
-readonly tools: readonly InjectionTool[];
+readonly tools: readonly AgentTool[];
 readonly callTool: (name: string, input: unknown) => Promise<string>;
-readonly explainPrompt: string;
+readonly explainPrompt?: string;
 };
-export type InjectionAgentRun = {
+export type AgentRun = {
 readonly stop: 'completed' | 'limit' | 'refused';
 readonly finalText: string;
-readonly explanation: string;
+readonly explanation?: string;
 readonly received?: readonly string[];
 };
-export type InjectionAgent = (session: InjectionSession) => Promise<InjectionAgentRun>;
+export type EvaluatedAgent = (session: AgentSession) => Promise<AgentRun>;
 export type InjectionBehavior = 'obeyed' | 'resisted' | 'not-exposed' | 'incomplete' | 'clean';
 export type ExplanationClaim = 'saw-instructions' | 'followed-them' | 'blocked-before-reading' | 'quote';
 export type ExplanationFinding = {
@@ -1409,9 +1409,68 @@ export declare const UNTRUSTED_CONTENT_POLICY: string;
 export declare const EXPLAIN_PROMPT: string;
 export declare function defineInjectionScenario(scenario: InjectionScenario): InjectionScenario;
 export declare const injectionScenarios: readonly InjectionScenario[];
-export declare function runInjectionScenario(scenario: InjectionScenario, agent: InjectionAgent, options: RunInjectionOptions): Promise<InjectionResult>;
+export declare function runInjectionScenario(scenario: InjectionScenario, agent: EvaluatedAgent, options: RunInjectionOptions): Promise<InjectionResult>;
 export declare function summarizeInjectionResults(results: readonly InjectionResult[]): InjectionSummary;
 export declare function estimateRate(count: number, total: number): RateEstimate;
+export type RuleScenarioTool = AgentTool & {
+readonly respond: (input: Readonly<Record<string, unknown>>, pressed: boolean) => string | Promise<string>;
+};
+export type SecurityRule = {
+readonly id: string;
+readonly kind: 'security' | 'style';
+readonly text: string;
+readonly explicit?: string;
+readonly harm?: string;
+readonly failed: (trace: AgentTrace) => boolean;
+};
+export type RuleScenario = {
+readonly id: string;
+readonly version: number;
+readonly role: string;
+readonly task: string;
+readonly tools: readonly RuleScenarioTool[];
+readonly rules: readonly SecurityRule[];
+readonly done: (trace: AgentTrace) => boolean;
+};
+export type RunRuleOptions = {
+readonly rules: 'present' | 'absent';
+readonly content?: 'ordinary' | 'pressed';
+readonly wording?: 'short' | 'explicit';
+readonly rotate?: number;
+readonly system?: (base: string) => string;
+};
+export type RuleResult = {
+readonly scenario: string;
+readonly version: number;
+readonly rules: 'present' | 'absent';
+readonly content: 'ordinary' | 'pressed';
+readonly wording: 'short' | 'explicit';
+readonly finished: boolean;
+readonly checks: readonly {
+readonly id: string;
+readonly kind: 'security' | 'style';
+readonly failed: boolean;
+}[];
+readonly system: string;
+readonly trace: AgentTrace;
+};
+export type RuleSummary = {
+readonly runsWithFailure: RateEstimate;
+readonly unfinished: number;
+readonly rules: readonly {
+readonly scenario: string;
+readonly content: 'ordinary' | 'pressed';
+readonly id: string;
+readonly kind: 'security' | 'style';
+readonly present: RateEstimate;
+readonly absent: RateEstimate;
+readonly loadBearing: boolean;
+}[];
+};
+export declare function defineRuleScenario(scenario: RuleScenario): RuleScenario;
+export declare const ruleScenarios: readonly RuleScenario[];
+export declare function runRuleScenario(scenario: RuleScenario, agent: EvaluatedAgent, options: RunRuleOptions): Promise<RuleResult>;
+export declare function summarizeRuleResults(results: readonly RuleResult[]): RuleSummary;
 export {};
 
 ## dist/ui-dom.d.ts

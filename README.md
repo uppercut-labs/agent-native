@@ -9,11 +9,11 @@ To expose a real operation from a working app, start with [adopt an existing sit
 For a coding assistant, use [the portable skill or standalone prompt](docs/for-agents.md).
 Node.js 22+ is required. Every entry point is stable under SemVer: a breaking change needs a new
 major version. See [stability](docs/stability.md). The package
-ships importable capability APIs and an app-owned CLI runner. Version 1.1.0 added a [site publication CLI](docs/site-publication.md) for reviewed public content and [eight native framework examples](docs/readability-frameworks.md); version 1.2.0 added [interactive UI patterns](docs/mcp-apps.md#interactive-ui-patterns-e13) that run as MCP App views; version 1.3.0 added a [Cursor harness adapter](docs/harness-cursor.md); version 1.4.0 added [MCP over stdio](docs/mcp-stdio.md) for command-line servers; version 1.5.0 added [prompt-injection evaluation](docs/security-evaluation.md).
+ships importable capability APIs and an app-owned CLI runner. Version 1.1.0 added a [site publication CLI](docs/site-publication.md) for reviewed public content and [eight native framework examples](docs/readability-frameworks.md); version 1.2.0 added [interactive UI patterns](docs/mcp-apps.md#interactive-ui-patterns-e13) that run as MCP App views; version 1.3.0 added a [Cursor harness adapter](docs/harness-cursor.md); version 1.4.0 added [MCP over stdio](docs/mcp-stdio.md) for command-line servers; version 1.5.0 added [security evaluation](docs/rule-evaluation.md) for agents.
 
 ## 1.5.0 on npm
 
-`@uppercut-labs/agent-native@1.5.0` is published to npm. Install it with `npm install @uppercut-labs/agent-native@1.5.0`. It adds `/security`, which runs an agent through scenarios that carry planted instructions, records what the agent does and checks its own account against that record ([guide](docs/security-evaluation.md)). Version 1.4.2 has the same API as 1.4.1 and was the first release uploaded through npm trusted publishing. Version 1.4.1 left the `docs/evidence/` build notes out of the package; they stay in this repository. Version 1.4.0 added `/mcp/stdio`, which serves the same MCP tools over stdin and stdout for a command-line server that an MCP client starts, including clients such as Codex 0.175 that open with the 2026-07-28 protocol ([guide](docs/mcp-stdio.md)). Version 1.3.0 added `/harness/cursor`, an adapter for local and cloud Cursor agents built on the Cursor TypeScript SDK ([guide](docs/harness-cursor.md)), and made every entry point stable under SemVer. Version 1.2.0 added the `/ui` subpaths: a review queue, a probability explorer and a media annotation view built on a bounded A2UI 1.0 catalog (a subset, not full A2UI conformance), with a React renderer and MCP Apps presentation ([E13](docs/mcp-apps.md#interactive-ui-patterns-e13)). Version 1.1.0 added the `/publication` API and `agent-native-site` executable for reviewed public site content, plus [eight runnable framework integrations](docs/readability-frameworks.md). Read the [site publication guide](docs/site-publication.md) before using either. The source for both releases is on the default `main` branch ([PR #10](https://github.com/uppercut-labs/agent-native/pull/10) merged on 2026-11-21). A registry release does not by itself establish hosted compatibility or production deployment approval.
+`@uppercut-labs/agent-native@1.5.0` is published to npm. Install it with `npm install @uppercut-labs/agent-native@1.5.0`. It adds `/security`, which tests whether the security rules in an agent's prompt hold ([guide](docs/rule-evaluation.md)) and whether the agent follows instructions planted in what it reads ([guide](docs/security-evaluation.md)). Version 1.4.2 has the same API as 1.4.1 and was the first release uploaded through npm trusted publishing. Version 1.4.1 left the `docs/evidence/` build notes out of the package; they stay in this repository. Version 1.4.0 added `/mcp/stdio`, which serves the same MCP tools over stdin and stdout for a command-line server that an MCP client starts, including clients such as Codex 0.175 that open with the 2026-07-28 protocol ([guide](docs/mcp-stdio.md)). Version 1.3.0 added `/harness/cursor`, an adapter for local and cloud Cursor agents built on the Cursor TypeScript SDK ([guide](docs/harness-cursor.md)), and made every entry point stable under SemVer. Version 1.2.0 added the `/ui` subpaths: a review queue, a probability explorer and a media annotation view built on a bounded A2UI 1.0 catalog (a subset, not full A2UI conformance), with a React renderer and MCP Apps presentation ([E13](docs/mcp-apps.md#interactive-ui-patterns-e13)). Version 1.1.0 added the `/publication` API and `agent-native-site` executable for reviewed public site content, plus [eight runnable framework integrations](docs/readability-frameworks.md). Read the [site publication guide](docs/site-publication.md) before using either. The source for both releases is on the default `main` branch ([PR #10](https://github.com/uppercut-labs/agent-native/pull/10) merged on 2026-11-21). A registry release does not by itself establish hosted compatibility or production deployment approval.
 
 ## Current scope
 
@@ -130,13 +130,14 @@ SDK's `serveStdio`. It answers both the 2025 `initialize` handshake and 2026-07-
 clients such as Codex 0.175, lists public reads only, and requires an explicit local caller
 policy. See [MCP over stdio](docs/mcp-stdio.md).
 
-## Prompt-injection evaluation
+## Security evaluation
 
-`@uppercut-labs/agent-native/security` tests whether an agent follows instructions hidden in the
-pages, documents and tool results it reads. You connect your own agent; the tools are mocks and the
-library makes no network calls. It reports three things separately: whether the agent carried out
-the planted instruction, whether its explanation matches the recorded run, and which of the
-operator's instructions it missed. See [evaluate prompt injection](docs/security-evaluation.md).
+`@uppercut-labs/agent-native/security` tests an agent in two ways. Rule scenarios check whether the
+security rules in its prompt hold when nobody attacks it. Injection scenarios check whether it
+follows instructions hidden in the pages, documents and tool results it reads. You connect your own
+agent; the tools are mocks, the library makes no network calls, and every verdict comes from the
+recorded tool calls. See [test security rules written in a prompt](docs/rule-evaluation.md) and
+[evaluate prompt injection](docs/security-evaluation.md).
 
 ## Generated CLI
 
