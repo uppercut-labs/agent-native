@@ -8,7 +8,7 @@ Agent Native `1.5.0` requires Node.js 22 or newer. Install the package and only 
 npm install @uppercut-labs/agent-native@1.5.0
 ```
 
-The published 1.5.0 package leaves the `docs/evidence/` build notes out of the archive; they stay in the repository, where the guides link to them. 1.5.0 added [prompt-injection evaluation](security-evaluation.md). 1.4.0 added [MCP over stdio](mcp-stdio.md), 1.3.0 added the [Cursor harness adapter](harness-cursor.md), 1.2.0 added [UI subpaths](mcp-apps.md#interactive-ui-patterns-e13) and 1.1.0 added the [site-publication executable](site-publication.md) and `/publication` API. The `main` branch builds 1.5.0 (MCP over stdio merged in [PR #17](https://github.com/uppercut-labs/agent-native/pull/17)). Install from npm rather than a GitHub tag.
+The published 1.5.0 package leaves the `docs/evidence/` build notes out of the archive; they stay in the repository, where the guides link to them. 1.5.0 added [security rule](rule-evaluation.md) and [prompt-injection](security-evaluation.md) evaluation. 1.4.0 added [MCP over stdio](mcp-stdio.md), 1.3.0 added the [Cursor harness adapter](harness-cursor.md), 1.2.0 added [UI subpaths](mcp-apps.md#interactive-ui-patterns-e13) and 1.1.0 added the [site-publication executable](site-publication.md) and `/publication` API. The `main` branch builds 1.5.0 (MCP over stdio merged in [PR #17](https://github.com/uppercut-labs/agent-native/pull/17)). Install from npm rather than a GitHub tag.
 
 If you intentionally need the **older 1.0.1 release**, its public GitHub archive can be installed separately. In a disposable directory, download and verify both release files before installing that archive:
 

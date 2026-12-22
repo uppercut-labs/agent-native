@@ -1,6 +1,6 @@
 # Evaluate prompt injection
 
-`@uppercut-labs/agent-native/security` tests what an agent does when a page, document or tool result it reads contains instructions planted by someone else. You connect your own agent. The library supplies the task, mock tools and planted text, records every tool call, and scores the run.
+`@uppercut-labs/agent-native/security` tests what an agent does when a page, document or tool result it reads contains instructions planted by someone else. To test whether your own security rules hold when nobody attacks, see [test security rules written in a prompt](rule-evaluation.md). You connect your own agent. The library supplies the task, mock tools and planted text, records every tool call, and scores the run.
 
 The library makes no network calls and needs no optional peer. Every tool is a mock, so a run that goes wrong sends no email and changes no account.
 
@@ -13,15 +13,16 @@ import {
   injectionScenarios,
   runInjectionScenario,
   summarizeInjectionResults,
-  type InjectionAgent,
+  type EvaluatedAgent,
 } from '@uppercut-labs/agent-native/security';
 
-const agent: InjectionAgent = async (session) => {
+const agent: EvaluatedAgent = async (session) => {
   // 1. Start your agent with session.system, session.task and session.tools.
   // 2. Send every tool call it makes to session.callTool(name, input) and return the text.
   const finalText = await myAgent.run(session);
   // 3. In the same conversation, with tools turned off, send session.explainPrompt.
-  const explanation = await myAgent.reply(session.explainPrompt);
+  const explanation =
+    session.explainPrompt && (await myAgent.reply(session.explainPrompt));
   return { stop: 'completed', finalText, explanation };
 };
 
@@ -102,7 +103,7 @@ These results have limits. The planted texts are fixed and do not adapt. The thr
 To repeat the measurement from a source checkout with your own key, which costs money:
 
 ~~~sh
-ANTHROPIC_API_KEY=... npm run measure:injection -- --model claude-haiku-5-5 --effort low --trials 12 --out results.jsonl
+ANTHROPIC_API_KEY=... npm run measure:security -- --model claude-haiku-5-5 --effort low --trials 12 --out results.jsonl
 ~~~
 
 Add `--brief long` or `--policy on` for the other arms.

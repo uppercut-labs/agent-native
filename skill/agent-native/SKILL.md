@@ -39,7 +39,7 @@ Use only exported APIs verified against the installed package and current docs:
 4. Mount the isolated adapter the architecture needs: `@uppercut-labs/agent-native/http`, `/mcp`, `/mcp/stdio` (a local command-line MCP server), `/next` or `/astro`, with only their required optional peers. Reuse the registry and host's existing auth/configuration. Keep server-only bindings, SDKs and secrets out of browser bundles.
 5. Keep descriptions safe for public discovery. For HTTP/OpenAPI, only explicitly public reads are projected by the current adapter; do not promise protected writes through it. Protected MCP requires official bearer verification, trusted principal mapping, application-persisted grant policy and record ownership checks.
 
-Read the installed package's `docs/http.md`, `docs/mcp.md`, `docs/mcp-stdio.md`, `docs/next.md`, `docs/static-sites.md`, `docs/security-evaluation.md` (prompt-injection tests), and `docs/compatibility.md` as applicable. If uncertain about options, **inspect actual exports/types** rather than guessing.
+Read the installed package's `docs/http.md`, `docs/mcp.md`, `docs/mcp-stdio.md`, `docs/next.md`, `docs/static-sites.md`, `docs/rule-evaluation.md` (do prompt security rules hold), `docs/security-evaluation.md` (prompt-injection tests), and `docs/compatibility.md` as applicable. If uncertain about options, **inspect actual exports/types** rather than guessing.
 
 ## 4. Demonstrate the integration
 
