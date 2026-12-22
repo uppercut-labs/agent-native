@@ -130,6 +130,10 @@ SDK's `serveStdio`. It answers both the 2025 `initialize` handshake and 2026-07-
 clients such as Codex 0.175, lists public reads only, and requires an explicit local caller
 policy. See [MCP over stdio](docs/mcp-stdio.md).
 
+Both MCP adapters accept a `feedback` option that adds a `send_feedback` tool, so agents can report
+problems with your server to an address you choose. `@uppercut-labs/agent-native/feedback` offers
+the same tools to servers built without a capability registry. See [feedback](docs/feedback.md).
+
 ## Security evaluation
 
 `@uppercut-labs/agent-native/security` tests an agent in two ways. Rule scenarios check whether the

@@ -3,7 +3,7 @@
 This page is generated from [package.json](../package.json) and the
 [CLI parser](https://github.com/uppercut-labs/agent-native/blob/main/src/cli.ts). Run `node docs-site/reference.mjs` after changing those
 sources. `npm run docs:check` fails if this page drifts. Agent Native
-`1.5.0`. Every entry point and its stability guarantee are listed in [stability](stability.md).
+`1.6.0`. Every entry point and its stability guarantee are listed in [stability](stability.md).
 
 ## Typed package entrypoints
 
@@ -22,6 +22,8 @@ sources. `npm run docs:check` fails if this page drifts. Agent Native
 | `@uppercut-labs/agent-native/doctor` | `./dist/doctor.d.ts` | `./dist/doctor.js` |
 | `@uppercut-labs/agent-native/mcp` | `./dist/mcp.d.ts` | `./dist/mcp.js` |
 | `@uppercut-labs/agent-native/mcp/stdio` | `./dist/mcp-stdio.d.ts` | `./dist/mcp-stdio.js` |
+| `@uppercut-labs/agent-native/feedback` | `./dist/feedback.d.ts` | `./dist/feedback.js` |
+| `@uppercut-labs/agent-native/feedback/mcp` | `./dist/feedback-mcp.d.ts` | `./dist/feedback-mcp.js` |
 | `@uppercut-labs/agent-native/browser` | `./dist/browser.d.ts` | `./dist/browser.js` |
 | `@uppercut-labs/agent-native/astro` | `./dist/astro.d.ts` | `./dist/astro.js` |
 | `@uppercut-labs/agent-native/next` | `./dist/next.d.ts` | `./dist/next.js` |
@@ -123,6 +125,9 @@ export type McpAdapterOptions = {
   readonly serverInfo?: McpServerInfo;
   // Usage guidance returned to the client with the server's identity.
   readonly instructions?: string;
+  // Adds a send_feedback tool that posts to the application's own feedback service. It is not a
+  // capability: every client that can list tools sees it, and grants do not apply to it.
+  readonly feedback?: FeedbackOptions;
   readonly surfaceExposure?: CapabilitySurfaceExposure;
   readonly maxRequestBytes?: number;
   readonly deadlineMs?: number;

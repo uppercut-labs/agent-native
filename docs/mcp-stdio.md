@@ -44,6 +44,8 @@ Stdio has no HTTP headers, so there is no `MCP-Protocol-Version` header to deriv
 
 Stdio lists only capabilities whose access is public and whose risk is read, even when the local policy would authorize more. `canDiscover(definition)` can narrow that list; it cannot widen it. Destructive capabilities still require an exact `surfaceExposure` entry, which is checked again at call time. Protected discovery, bearer tokens and grants are HTTP features and are not available over stdio. A call to a hidden tool name gets the SDK's unknown-tool error and runs no binding.
 
+The `feedback` option adds a `send_feedback` tool, which is not a capability and is listed beside the public reads ([feedback](feedback.md)).
+
 Discovery is evaluated once per connection, when the SDK builds the connection's server. The HTTP adapter evaluates it per request. Every call still rechecks destructive exposure, and the executor still rechecks authorization.
 
 ## Limits, errors and shutdown
