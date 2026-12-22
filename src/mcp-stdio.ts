@@ -14,6 +14,7 @@ import { createCapabilitySurfaceMap } from './core/composition.js';
 import type { CapabilityDefinition } from './core/contracts.js';
 import type { CapabilityRegistry } from './core/registry.js';
 import type { CapabilitySurfaceExposure } from './discovery.js';
+import type { FeedbackOptions } from './feedback.js';
 import {
   buildMcpServer,
   isPublicRead,
@@ -22,6 +23,7 @@ import {
   type McpProjection,
   type McpServerInfo,
   type McpToolFailure,
+  resolveFeedback,
   resolveToolNames,
   validateDeadline,
   validateServerIdentity,
@@ -49,6 +51,9 @@ export type McpStdioOptions = {
   readonly onToolFailure?: (failure: McpToolFailure) => void | Promise<void>;
   readonly serverInfo?: McpServerInfo;
   readonly instructions?: string;
+  // Adds a send_feedback tool that posts to the application's own feedback service. It is not a
+  // capability, so the public-read rule does not apply to it.
+  readonly feedback?: FeedbackOptions;
   // 'serve' (default) answers clients that open with the 2025 initialize handshake; 'reject'
   // accepts only 2026-07-28 envelope clients.
   readonly legacy?: 'serve' | 'reject';
@@ -123,10 +128,12 @@ export function serveMcpStdio(
     throw new TypeError("legacy must be 'serve' or 'reject'");
   }
   createCapabilitySurfaceMap(registry.definitions);
+  const toolNames: ReadonlyMap<string, string> = resolveToolNames(registry, options);
   const projection: McpProjection = {
     deadlineMs: validateDeadline(options.deadlineMs),
-    toolNames: resolveToolNames(registry, options),
+    toolNames,
     ...validateServerIdentity(options.serverInfo, options.instructions),
+    ...resolveFeedback(options.feedback, toolNames, options.instructions),
     ...(options.surfaceExposure === undefined ? {} : { surfaceExposure: options.surfaceExposure }),
     ...(options.onToolFailure === undefined ? {} : { onToolFailure: options.onToolFailure }),
   };

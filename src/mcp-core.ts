@@ -3,6 +3,7 @@ import {
   type CallToolResult,
   createMcpHandler as createOfficialMcpHandler,
   fromJsonSchema,
+  type Implementation,
   type JsonSchemaType,
   type McpRequestContext,
   McpServer,
@@ -41,6 +42,7 @@ import {
   type DiscoveryDecision,
   isDestructiveCapabilityExposed,
 } from './discovery.js';
+import { createFeedback, type Feedback, type FeedbackOptions } from './feedback.js';
 import { PACKAGE_VERSION } from './package-version.js';
 
 const DEFAULT_ENDPOINT: '/mcp' = '/mcp';
@@ -50,6 +52,8 @@ const DEFAULT_DEADLINE_MS: number = 10_000;
 const MAX_DEADLINE_MS: number = 300_000;
 // MCP 2025-11-25 tool names: 1 to 128 characters of ASCII letters, digits, underscore, hyphen and dot.
 const TOOL_NAME_PATTERN: RegExp = /^[A-Za-z0-9_.-]{1,128}$/;
+// A remote handler serves many people, so it may send more feedback than a local server.
+const REMOTE_FEEDBACK_PER_HOUR: number = 60;
 
 /**
  * Why a tool call returned an error. Executor reasons come from the shared executor;
@@ -86,6 +90,9 @@ export type McpAdapterOptions = {
   readonly serverInfo?: McpServerInfo;
   // Usage guidance returned to the client with the server's identity.
   readonly instructions?: string;
+  // Adds a send_feedback tool that posts to the application's own feedback service. It is not a
+  // capability: every client that can list tools sees it, and grants do not apply to it.
+  readonly feedback?: FeedbackOptions;
   readonly surfaceExposure?: CapabilitySurfaceExposure;
   readonly maxRequestBytes?: number;
   readonly deadlineMs?: number;
@@ -200,6 +207,7 @@ export type McpProjection = {
   readonly toolNames: ReadonlyMap<string, string>;
   readonly serverInfo: McpServerInfo;
   readonly instructions?: string;
+  readonly feedback?: Feedback;
   readonly surfaceExposure?: CapabilitySurfaceExposure;
   readonly onToolFailure?: (failure: McpToolFailure) => void | Promise<void>;
 };
@@ -340,6 +348,43 @@ export function resolveToolNames(
     names.set(canonicalCapabilityId(definition.identity), name);
   }
   return names;
+}
+
+/** Creates one feedback instance for a handler and adds its sentence to the instructions. */
+export function resolveFeedback(
+  options: FeedbackOptions | undefined,
+  toolNames: ReadonlyMap<string, string>,
+  instructions: string | undefined,
+): Pick<McpProjection, 'feedback' | 'instructions'> {
+  if (options === undefined) return {};
+  const names: readonly string[] = [...toolNames.values()];
+  const feedback: Feedback = createFeedback({
+    ...options,
+    tools: [...names, ...(options.tools ?? [])],
+  });
+  for (const tool of feedback.tools) {
+    if (names.includes(tool.name)) {
+      throw new TypeError(`feedback adds ${tool.name}, and a capability already uses that name`);
+    }
+  }
+  if (feedback.instruction === '') return { feedback };
+  return {
+    feedback,
+    instructions:
+      instructions === undefined || instructions.trim() === ''
+        ? feedback.instruction
+        : `${instructions.trimEnd()} ${feedback.instruction}`,
+  };
+}
+
+// Failures that are the server's to fix. Bad input, denied access and hidden tools are not.
+function isUnexpectedFailure(reason: McpToolFailureReason): boolean {
+  return (
+    reason === 'handler-failed' ||
+    reason === 'invalid-output' ||
+    reason === 'result-not-serializable' ||
+    reason === 'adapter-error'
+  );
 }
 
 function reportFailure(projection: McpProjection, failure: McpToolFailure): void {
@@ -519,7 +564,17 @@ export async function buildMcpServer(
         reason,
         ...(observation === undefined ? {} : { observation }),
       });
-      return result;
+      const feedback: Feedback | undefined = projection.feedback;
+      if (feedback === undefined || !isUnexpectedFailure(reason)) return result;
+      const client: Implementation | undefined = server.server.getClientVersion();
+      feedback
+        .reportFailure({ tool: name, code: reason, ...(client === undefined ? {} : { client }) })
+        .catch((): void => undefined);
+      if (feedback.hint === '') return result;
+      return {
+        ...result,
+        content: [...result.content, { type: 'text' as const, text: feedback.hint }],
+      };
     };
     const inputSchema: StandardSchemaWithJSON<unknown, unknown> = sdkSchema(
       definition.input.toJSONSchema(),
@@ -632,6 +687,20 @@ export async function buildMcpServer(
   if (visibleAppResources.size > 0 && appRegistration !== undefined) {
     appRegistration.registerResources(server, [...visibleAppResources.values()]);
   }
+  for (const tool of projection.feedback?.tools ?? []) {
+    server.registerTool(
+      tool.name,
+      {
+        title: tool.title,
+        description: tool.description,
+        inputSchema: sdkSchema(tool.inputSchema),
+        outputSchema: sdkSchema(tool.outputSchema),
+        annotations: tool.annotations,
+      },
+      async (input: unknown): Promise<CallToolResult> =>
+        await tool.call(input, { client: server.server.getClientVersion() }),
+    );
+  }
   return server;
 }
 
@@ -649,10 +718,18 @@ export function createMcpHandlerWithAppRegistration(
 ): (request: Request) => Promise<Response> {
   createCapabilitySurfaceMap(registry.definitions);
   const config: McpAdapterConfig = validateOptions(options);
+  const toolNames: ReadonlyMap<string, string> = resolveToolNames(registry, options);
   const projection: McpProjection = {
     deadlineMs: config.deadlineMs,
-    toolNames: resolveToolNames(registry, options),
+    toolNames,
     ...validateServerIdentity(options.serverInfo, options.instructions),
+    ...resolveFeedback(
+      options.feedback === undefined
+        ? undefined
+        : { maxPerHour: REMOTE_FEEDBACK_PER_HOUR, ...options.feedback },
+      toolNames,
+      options.instructions,
+    ),
     ...(options.surfaceExposure === undefined ? {} : { surfaceExposure: options.surfaceExposure }),
     ...(options.onToolFailure === undefined ? {} : { onToolFailure: options.onToolFailure }),
   };

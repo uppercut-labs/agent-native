@@ -2,6 +2,13 @@
 
 All notable changes will be recorded here.
 
+## 1.6.0 (unreleased)
+
+- Add a `feedback` option to `createMcpHandler`, `createMcpAppsHandler` and `serveMcpStdio`. It lists a `send_feedback` tool that posts an agent's report to an address you choose, tells agents when to use it, and adds a hint to unexpected failures ([guide](docs/feedback.md)). Servers without the option are unchanged.
+- Add `@uppercut-labs/agent-native/feedback` with `createFeedback` and `redactFeedbackText`, for servers with their own tool list. It has no dependencies and runs in Node, Workers and Deno.
+- Add `@uppercut-labs/agent-native/feedback/mcp` with `registerFeedback`, for `McpServer` from either official SDK package.
+- The person running a server can turn feedback off with `AGENT_NATIVE_FEEDBACK=off`, or limit it to reports the user asks for with `AGENT_NATIVE_FEEDBACK=ask` or `DO_NOT_TRACK=1`.
+
 ## 1.5.0 - npm release (December 25, 2026)
 
 - Add `@uppercut-labs/agent-native/security`, which tests an agent with mock tools and records every tool call. You connect your own agent as a function.
