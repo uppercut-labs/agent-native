@@ -122,6 +122,23 @@ The adapter filters out definitions without one unique server binding and requir
 
 For the optional interactive MCP Apps presentation, use the isolated [/mcp-apps](mcp-apps.md) adapter and its E09 SDK conformance fixture. It keeps the regular text/structured tool result for hosts without MCP Apps rendering.
 
+## Sign-in prompts from a tool call
+
+Some hosts, such as ChatGPT, ask the person to sign in when a tool result says so, and [need each tool's OAuth scopes](https://developers.openai.com/apps-sdk/build/auth) to do it. Set `bearerAuth.signInPrompts`:
+
+~~~ts
+const handler = createMcpHandler(registry, {
+  bearerAuth: { verifier, expectedResource, signInPrompts: true },
+  // resolveTrustedPrincipal, grantAuthorization and discoverProtected as before
+});
+~~~
+
+- Every listed tool declares `securitySchemes`, on the tool and in its `_meta`. A protected capability declares `oauth2` with its own scopes. A public read declares `noauth`, or `oauth2` when the server requires a token.
+- Calling a protected tool that the token's scopes do not cover returns a tool error with `_meta["mcp/www_authenticate"]`. The challenge names the missing scopes, the scopes the token already has for this server, and your protected resource metadata. Nothing runs, and `onToolFailure` receives `unauthorized`.
+- A token that has the scopes but no grant gets no prompt, because signing in again would not help.
+
+Protected tools stay out of the list as before. The prompt does confirm to a caller who already knows a protected tool's name that it exists, and which scopes it needs. It never includes the tool's description or schema. Destructive tools without a `surfaceExposure` entry get no prompt. You still publish the resource metadata and run the authorization server.
+
 ## Protected-only servers
 
 When `bearerAuth` is configured and no capability is a public read with a server binding, a request without an `Authorization` header receives the SDK's 401 challenge with `WWW-Authenticate: Bearer`. Hosts then ask for credentials instead of connecting and seeing an empty tool list. Set `bearerAuth.required` to `true` to require a token even when public reads exist, or to `false` to keep anonymous handshakes.

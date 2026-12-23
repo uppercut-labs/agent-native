@@ -7,6 +7,7 @@ import type { McpServer, StandardSchemaWithJSON } from '@modelcontextprotocol/se
 import { type CapabilityDefinition, canonicalCapabilityId } from './core/contracts.js';
 import type { CapabilityRegistry } from './core/registry.js';
 import {
+  appToolMeta,
   createMcpHandlerWithAppRegistration,
   type McpAdapterOptions,
   type McpAppRegistration,
@@ -168,12 +169,7 @@ function createRegistration(resources: readonly McpAppResource[]): McpAppRegistr
         name,
         {
           ...config,
-          _meta: {
-            ui: {
-              resourceUri,
-              visibility: ['model', 'app'],
-            },
-          },
+          _meta: appToolMeta(resourceUri),
         },
         handler,
       );

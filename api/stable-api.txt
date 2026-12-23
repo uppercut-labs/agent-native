@@ -1181,6 +1181,7 @@ import type { AuthorizationPort, ExecutionCaller, ExecutionFailureKind } from '.
 import type { CapabilityBinding, CapabilityRegistry } from './core/registry.js';
 import { type CapabilitySurfaceExposure } from './discovery.js';
 import { type Feedback, type FeedbackOptions } from './feedback.js';
+import { type McpSignInPrompts } from './mcp-sign-in.js';
 export type McpToolFailureReason = ExecutionFailureKind | 'context-unavailable' | 'not-exposed' | 'result-not-serializable' | 'adapter-error';
 export type McpToolFailure = {
 readonly capabilityId: string;
@@ -1214,6 +1215,7 @@ readonly expectedResource: URL;
 readonly requiredScopes?: readonly string[];
 readonly resourceMetadataUrl?: string;
 readonly required?: boolean;
+readonly signInPrompts?: boolean;
 };
 readonly onToolFailure?: (failure: McpToolFailure) => void | Promise<void>;
 readonly toolName?: (definition: CapabilityDefinition<unknown, unknown>) => string;
@@ -1251,6 +1253,7 @@ readonly onToolFailure?: (failure: McpToolFailure) => void | Promise<void>;
 export type McpConnectionPolicy = {
 readonly discover: (definition: CapabilityDefinition<unknown, unknown>) => Promise<boolean>;
 readonly resolveExecutionContext: () => Promise<McpExecutionContext>;
+readonly signIn?: McpSignInPrompts;
 };
 export declare function validateDeadline(deadlineMs?: number): number;
 export declare function validateServerIdentity(serverInfo: McpServerInfo | undefined, instructions: string | undefined): Pick<McpProjection, 'serverInfo' | 'instructions'>;
@@ -1261,9 +1264,31 @@ export declare function resolveFeedback(options: FeedbackOptions | Feedback | un
 export declare function mcpToolName(identity: CapabilityDefinition<unknown, unknown>['identity']): string;
 declare function sdkSchema(schema: Readonly<Record<string, unknown>>): StandardSchemaWithJSON<unknown, unknown>;
 export declare function buildMcpServer(registry: CapabilityRegistry, projection: McpProjection, policy: McpConnectionPolicy | undefined, appRegistration?: McpAppRegistration): Promise<McpServer>;
+export declare function appToolMeta(resourceUri: string): Record<string, unknown>;
 export declare function createMcpHandler(registry: CapabilityRegistry, options?: McpAdapterOptions): (request: Request) => Promise<Response>;
 export declare function createMcpHandlerWithAppRegistration(registry: CapabilityRegistry, options?: McpAdapterOptions, appRegistration?: McpAppRegistration): (request: Request) => Promise<Response>;
 export {};
+
+## dist/mcp-sign-in.d.ts
+import { type AuthInfo, type CallToolResult } from '@modelcontextprotocol/server';
+import type { CapabilityDefinition } from './core/contracts.js';
+import type { CapabilityRegistry } from './core/registry.js';
+export type McpSecurityScheme = {
+readonly type: 'noauth';
+} | {
+readonly type: 'oauth2';
+readonly scopes: readonly string[];
+};
+export type McpSignInPrompts = {
+readonly schemes: (definition?: CapabilityDefinition<unknown, unknown>) => readonly McpSecurityScheme[];
+readonly prompt: (definition: CapabilityDefinition<unknown, unknown>) => CallToolResult | undefined;
+};
+export type McpSignInOptions = {
+readonly expectedResource: URL;
+readonly requiredScopes?: readonly string[];
+readonly resourceMetadataUrl?: string;
+};
+export declare function createSignInPrompts(registry: CapabilityRegistry, options: McpSignInOptions, authInfo: AuthInfo | undefined, tokenRequired: boolean): McpSignInPrompts;
 
 ## dist/mcp-stdio.d.ts
 import type { Readable, Writable } from 'node:stream';

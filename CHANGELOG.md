@@ -27,6 +27,10 @@ All notable changes will be recorded here.
 - Fix a stdio server staying alive until the deadline, up to 300 seconds, when the connection ended during a call. Ending the connection or cancelling a call now aborts the binding's signal at once, over stdio and HTTP. A binding that passes the signal on to a write should expect that.
 - Capabilities and `serverInfo` take an optional `title`, which MCP clients show to people.
 
+### Sign-in prompts
+
+- `bearerAuth.signInPrompts` makes the HTTP adapters work with hosts that ask for sign-in from a tool result, such as ChatGPT. Listed tools declare their OAuth scopes in `securitySchemes`, and a call the token's scopes do not cover returns a `mcp/www_authenticate` challenge instead of an unknown-tool error ([guide](docs/mcp.md#sign-in-prompts-from-a-tool-call)).
+
 ### Dependencies
 
 - The optional peers accept a range instead of one version: `@modelcontextprotocol/server` 2.x from 2.3.0 and `@modelcontextprotocol/ext-apps` 2.x from 2.0.3. The whole suite passes with the oldest and the newest of each.

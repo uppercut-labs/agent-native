@@ -10,6 +10,7 @@ import {
   type OAuthTokenVerifier,
   requireBearerAuth,
   type ServerContext,
+  type Tool,
   type StandardSchemaWithJSON,
   type ToolAnnotations,
 } from '@modelcontextprotocol/server';
@@ -46,6 +47,11 @@ import {
   isDestructiveCapabilityExposed,
 } from './discovery.js';
 import { createFeedback, type Feedback, type FeedbackOptions } from './feedback.js';
+import {
+  createSignInPrompts,
+  type McpSecurityScheme,
+  type McpSignInPrompts,
+} from './mcp-sign-in.js';
 import { PACKAGE_VERSION } from './package-version.js';
 
 const DEFAULT_ENDPOINT: '/mcp' = '/mcp';
@@ -123,6 +129,13 @@ export type McpAdapterOptions = {
     // true when no capability is a public read, so hosts are prompted to authenticate instead of
     // receiving an empty tool list.
     readonly required?: boolean;
+    /**
+     * For hosts that ask for sign-in from a tool result, such as ChatGPT. Listed tools declare
+     * their scopes in `securitySchemes`, and calling a protected tool that the token's scopes do
+     * not cover returns a `mcp/www_authenticate` challenge. That confirms to a caller who knows
+     * the tool's name that it exists; it is still not listed and does not run.
+     */
+    readonly signInPrompts?: boolean;
   };
   // Operator hook for tool calls that end in an error. It runs after the response is decided;
   // a throwing or rejecting hook is ignored.
@@ -231,6 +244,7 @@ export type McpConnectionPolicy = {
   // Resolves the caller and authorization for one tool call. A rejection makes the call fail
   // as context-unavailable.
   readonly resolveExecutionContext: () => Promise<McpExecutionContext>;
+  readonly signIn?: McpSignInPrompts;
 };
 
 type ToolTextContent = { type: 'text'; text: string };
@@ -537,12 +551,14 @@ function httpConnectionPolicy(
   requestInfo: Request,
   authInfo: AuthInfo | undefined,
   options: McpAdapterOptions,
+  signIn: McpSignInPrompts | undefined,
 ): McpConnectionPolicy {
   const resolvePrincipal = async (): Promise<TrustedPrincipal | null> =>
     authInfo === undefined || options.resolveTrustedPrincipal === undefined
       ? null
       : await options.resolveTrustedPrincipal(authInfo);
   return {
+    ...(signIn === undefined ? {} : { signIn }),
     discover: async (candidate: CapabilityDefinition<unknown, unknown>): Promise<boolean> => {
       if (isPublicRead(candidate)) {
         return (await options.canDiscover?.(candidate, requestInfo)) ?? true;
@@ -612,6 +628,7 @@ export async function buildMcpServer(
   const deadlineMs: number = projection.deadlineMs;
   let visibleAppResources: Map<string, McpAppResourceDefinition> = new Map();
   const visibleToolNames: string[] = [];
+  const listedTools: Tool[] = [];
 
   for (const definition of registry.definitions) {
     const serverBindings: readonly CapabilityBinding[] = serverBindingsFor(registry, definition);
@@ -622,9 +639,20 @@ export async function buildMcpServer(
       projection.surfaceExposure,
       policy.discover,
     );
-    if (!discovery.visible) continue;
     const capabilityId: string = canonicalCapabilityId(definition.identity);
     const name: string = projection.toolNames.get(capabilityId) ?? mcpToolName(definition.identity);
+    if (!discovery.visible) {
+      const prompt: CallToolResult | undefined =
+        discovery.reason === 'surface-not-exposed' ? undefined : policy.signIn?.prompt(definition);
+      if (prompt === undefined) continue;
+      // Callable for its sign-in prompt only. It accepts any input, because an input error would
+      // describe the hidden tool.
+      server.registerTool(name, { inputSchema: sdkSchema({ type: 'object' }) }, () => {
+        reportFailure(projection, { capabilityId, toolName: name, reason: 'unauthorized' });
+        return prompt;
+      });
+      continue;
+    }
     const failed = (
       reason: McpToolFailureReason,
       result: ToolErrorResult,
@@ -773,6 +801,15 @@ export async function buildMcpServer(
       }
     };
     visibleToolNames.push(name);
+    if (policy.signIn !== undefined) {
+      listedTools.push(
+        listedTool(name, toolConfig, policy.signIn.schemes(definition), {
+          input: definition.input.toJSONSchema(),
+          output: resultSchema(definition.output.toJSONSchema()),
+          ...(appResource === undefined ? {} : { resourceUri: appResource.uri }),
+        }),
+      );
+    }
     if (appResource === undefined || appRegistration === undefined) {
       server.registerTool(name, toolConfig, toolHandler);
     } else {
@@ -783,6 +820,14 @@ export async function buildMcpServer(
     appRegistration.registerResources(server, [...visibleAppResources.values()]);
   }
   for (const tool of projection.feedback?.tools ?? []) {
+    if (policy.signIn !== undefined) {
+      listedTools.push(
+        listedTool(tool.name, tool, policy.signIn.schemes(), {
+          input: tool.inputSchema,
+          output: tool.outputSchema,
+        }),
+      );
+    }
     server.registerTool(
       tool.name,
       {
@@ -800,7 +845,42 @@ export async function buildMcpServer(
         }),
     );
   }
+  // The SDK would list the prompt-only tools and drops `securitySchemes`, so answer the list here.
+  if (policy.signIn !== undefined) {
+    server.server.setRequestHandler('tools/list', () => ({ tools: listedTools }));
+  }
   return server;
+}
+
+function listedTool(
+  name: string,
+  config: Pick<McpToolConfig, 'description' | 'title'> & { readonly annotations: ToolAnnotations },
+  securitySchemes: readonly McpSecurityScheme[],
+  schemas: {
+    readonly input: Readonly<Record<string, unknown>>;
+    readonly output: Readonly<Record<string, unknown>>;
+    readonly resourceUri?: string;
+  },
+): Tool {
+  const tool = {
+    name,
+    ...(config.title === undefined ? {} : { title: config.title }),
+    description: config.description,
+    inputSchema: { ...schemas.input, type: 'object' as const },
+    outputSchema: { ...schemas.output, type: 'object' as const },
+    annotations: config.annotations,
+    securitySchemes,
+    _meta: {
+      ...(schemas.resourceUri === undefined ? {} : appToolMeta(schemas.resourceUri)),
+      securitySchemes,
+    },
+  };
+  return tool;
+}
+
+/** The metadata that connects a tool to its MCP App view, in the current and the older form. */
+export function appToolMeta(resourceUri: string): Record<string, unknown> {
+  return { ui: { resourceUri, visibility: ['model', 'app'] }, 'ui/resourceUri': resourceUri };
 }
 
 export function createMcpHandler(
@@ -839,7 +919,19 @@ export function createMcpHandlerWithAppRegistration(
         projection,
         context.requestInfo === undefined
           ? undefined
-          : httpConnectionPolicy(context.requestInfo, context.authInfo, options),
+          : httpConnectionPolicy(
+              context.requestInfo,
+              context.authInfo,
+              options,
+              options.bearerAuth?.signInPrompts === true
+                ? createSignInPrompts(
+                    registry,
+                    options.bearerAuth,
+                    context.authInfo,
+                    authenticationRequired,
+                  )
+                : undefined,
+            ),
         appRegistration,
       ),
     {
