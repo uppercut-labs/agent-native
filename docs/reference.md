@@ -151,6 +151,13 @@ export type McpAdapterOptions = {
     // true when no capability is a public read, so hosts are prompted to authenticate instead of
     // receiving an empty tool list.
     readonly required?: boolean;
+    /**
+     * For hosts that ask for sign-in from a tool result, such as ChatGPT. Listed tools declare
+     * their scopes in `securitySchemes`, and calling a protected tool that the token's scopes do
+     * not cover returns a `mcp/www_authenticate` challenge. That confirms to a caller who knows
+     * the tool's name that it exists; it is still not listed and does not run.
+     */
+    readonly signInPrompts?: boolean;
   };
   // Operator hook for tool calls that end in an error. It runs after the response is decided;
   // a throwing or rejecting hook is ignored.
