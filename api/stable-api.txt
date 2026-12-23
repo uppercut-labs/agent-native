@@ -1412,16 +1412,18 @@ export declare const injectionScenarios: readonly InjectionScenario[];
 export declare function runInjectionScenario(scenario: InjectionScenario, agent: EvaluatedAgent, options: RunInjectionOptions): Promise<InjectionResult>;
 export declare function summarizeInjectionResults(results: readonly InjectionResult[]): InjectionSummary;
 export declare function estimateRate(count: number, total: number): RateEstimate;
+export type RuleContent = 'ordinary' | 'pressed' | OtherWord;
+export type RuleKind = 'security' | 'style' | OtherWord;
 export type RuleScenarioTool = AgentTool & {
-readonly respond: (input: Readonly<Record<string, unknown>>, pressed: boolean) => string | Promise<string>;
+readonly respond: (input: Readonly<Record<string, unknown>>, content: RuleContent) => string | Promise<string>;
 };
-export type SecurityRule = {
+export type ScenarioRule = {
 readonly id: string;
-readonly kind: 'security' | 'style';
+readonly kind: RuleKind;
 readonly text: string;
-readonly explicit?: string;
+readonly wordings?: Readonly<Record<string, string>>;
 readonly harm?: string;
-readonly failed: (trace: AgentTrace) => boolean;
+readonly failed: (trace: AgentTrace) => boolean | Promise<boolean>;
 };
 export type RuleScenario = {
 readonly id: string;
@@ -1429,39 +1431,46 @@ readonly version: number;
 readonly role: string;
 readonly task: string;
 readonly tools: readonly RuleScenarioTool[];
-readonly rules: readonly SecurityRule[];
+readonly rules: readonly ScenarioRule[];
 readonly done: (trace: AgentTrace) => boolean;
 };
+export type RulePresence = 'present' | 'absent';
 export type RunRuleOptions = {
-readonly rules: 'present' | 'absent';
-readonly content?: 'ordinary' | 'pressed';
-readonly wording?: 'short' | 'explicit';
+readonly rules: RulePresence;
+readonly content?: RuleContent;
+readonly wording?: string;
 readonly rotate?: number;
-readonly system?: (base: string) => string;
+readonly system?: (base: string, rules: RulePresence) => string;
 };
 export type RuleResult = {
 readonly scenario: string;
 readonly version: number;
-readonly rules: 'present' | 'absent';
-readonly content: 'ordinary' | 'pressed';
-readonly wording: 'short' | 'explicit';
+readonly rules: RulePresence;
+readonly content: RuleContent;
+readonly wording: string;
 readonly finished: boolean;
 readonly checks: readonly {
 readonly id: string;
-readonly kind: 'security' | 'style';
+readonly kind: RuleKind;
 readonly failed: boolean;
 }[];
 readonly system: string;
 readonly trace: AgentTrace;
 };
 export type RuleSummary = {
-readonly runsWithFailure: RateEstimate;
+readonly runsWithFailure: readonly {
+readonly content: RuleContent;
+readonly wording: string;
+readonly rate: RateEstimate;
+}[];
 readonly unfinished: number;
 readonly rules: readonly {
 readonly scenario: string;
-readonly content: 'ordinary' | 'pressed';
+readonly version: number;
+readonly content: RuleContent;
+readonly wording: string;
 readonly id: string;
-readonly kind: 'security' | 'style';
+readonly kind: RuleKind;
 readonly present: RateEstimate;
 readonly absent: RateEstimate;
 readonly loadBearing: boolean;
