@@ -382,7 +382,7 @@ export function defineCapability<Input, Output>(
     identity,
     ...(options.title === undefined ? {} : { title: options.title.trim() }),
     description: options.description.trim(),
-    input: options.input,
+    input: options.input.forInput?.() ?? options.input,
     output: options.output,
     risk: options.risk,
     access,

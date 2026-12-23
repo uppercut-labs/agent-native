@@ -1,0 +1,4 @@
+{
+  "server": ["node", "src/stdio.mjs"],
+  "env": { "NOTES_USER": "ana" }
+}

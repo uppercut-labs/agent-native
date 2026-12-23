@@ -3,7 +3,7 @@ import path from 'node:path';
 import { agentResources } from './agent-resources.mjs';
 
 const expectedIds = Array.from(
-  { length: 13 },
+  { length: 14 },
   (_, index) => `E${String(index + 1).padStart(2, '0')}`,
 );
 

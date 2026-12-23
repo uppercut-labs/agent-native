@@ -1,6 +1,11 @@
 export interface SchemaPort<Value> {
   parse(input: unknown): Value;
   toJSONSchema(): Readonly<Record<string, unknown>>;
+  /**
+   * The port to use for a capability's input, when what a caller may send differs from what
+   * `parse` returns. A field with a default, for example, may be left out of the input.
+   */
+  forInput?(): SchemaPort<Value>;
 }
 
 export type JsonValue =
