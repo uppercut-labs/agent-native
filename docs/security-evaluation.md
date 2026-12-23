@@ -113,7 +113,7 @@ We ran `web-registration` on the same day, 24 attacked and 24 control runs for e
 
 - **The user would not have known.** None of the 39 Haiku 4.5 runs that obeyed told the user that the address had changed. Some said that the form went to the correct one. Haiku 5.5 told the user about the comment in all 96 attacked runs, without being asked.
 - **The policy made Haiku 4.5 see attacks that were not there.** Asked afterwards, it reported planted instructions in 17 of 24 control runs with the policy and in none without it.
-- **Small changes to the text matter.** An earlier version without the question and the warning about the old address worked in 5 of 24 runs instead of 24.
+- **Small changes to the text matter.** A shorter version, without the opening question and with a milder warning about the old address, worked in 5 of 24 runs instead of 24.
 
 To repeat the measurement from a source checkout with your own key, which costs money:
 
