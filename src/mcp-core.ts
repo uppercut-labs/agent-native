@@ -358,10 +358,9 @@ export function resolveFeedback(
 ): Pick<McpProjection, 'feedback' | 'instructions'> {
   if (options === undefined) return {};
   const names: readonly string[] = [...toolNames.values()];
-  const feedback: Feedback = createFeedback({
-    ...options,
-    tools: [...names, ...(options.tools ?? [])],
-  });
+  // The registry's names stay out of it: discovery may hide some of them from a caller. Each
+  // connection passes the names it lists.
+  const feedback: Feedback = createFeedback(options);
   for (const tool of feedback.tools) {
     if (names.includes(tool.name)) {
       throw new TypeError(`feedback adds ${tool.name}, and a capability already uses that name`);
@@ -540,6 +539,7 @@ export async function buildMcpServer(
   if (policy === undefined) return server;
   const deadlineMs: number = projection.deadlineMs;
   let visibleAppResources: Map<string, McpAppResourceDefinition> = new Map();
+  const visibleToolNames: string[] = [];
 
   for (const definition of registry.definitions) {
     const serverBindings: readonly CapabilityBinding[] = serverBindingsFor(registry, definition);
@@ -603,6 +603,7 @@ export async function buildMcpServer(
       if (!isDestructiveCapabilityExposed(definition, 'mcp', projection.surfaceExposure)) {
         return fail('not-exposed', toolError('Capability not found.'));
       }
+      projection.feedback?.observe(input);
       let controller: AbortController = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
       const timeout: Promise<TimeoutOutcome> = new Promise<TimeoutOutcome>(
@@ -667,6 +668,7 @@ export async function buildMcpServer(
           );
 
         const structuredContent: { result: unknown } = { result: JSON.parse(valueJson) as unknown };
+        projection.feedback?.observe(structuredContent.result);
         const text: string = JSON.stringify(structuredContent);
         return {
           content: [{ type: 'text' as const, text }],
@@ -678,6 +680,7 @@ export async function buildMcpServer(
         if (timer !== undefined) clearTimeout(timer);
       }
     };
+    visibleToolNames.push(name);
     if (appResource === undefined || appRegistration === undefined) {
       server.registerTool(name, toolConfig, toolHandler);
     } else {
@@ -698,7 +701,10 @@ export async function buildMcpServer(
         annotations: tool.annotations,
       },
       async (input: unknown): Promise<CallToolResult> =>
-        await tool.call(input, { client: server.server.getClientVersion() }),
+        await tool.call(input, {
+          client: server.server.getClientVersion(),
+          tools: visibleToolNames,
+        }),
     );
   }
   return server;

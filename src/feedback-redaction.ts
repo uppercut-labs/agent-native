@@ -94,3 +94,60 @@ export function redactFeedbackText(text: string, sensitive: readonly string[] = 
     .replace(UNIX_PATH, PLACEHOLDER)
     .replace(LONG_RUN, (run: string): string => (looksRandom(run) ? PLACEHOLDER : run));
 }
+
+const WORD: RegExp = /[\p{L}\p{N}][\p{L}\p{N}_-]*/gu;
+const MAX_SEEN: number = 5000;
+const SEEN_FOR_MS: number = 3_600_000;
+const MAX_DEPTH: number = 6;
+
+/**
+ * Remembers names and numbers that passed through the server's tools, so that a report cannot
+ * repeat them. An agent told to leave them out still copies some. Words stay in memory for an hour
+ * and are only ever used to remove text.
+ */
+export class SeenValues {
+  #words: Map<string, number> = new Map();
+
+  /** Reads the text values of a tool's input or result. Property names are not private. */
+  observe(value: unknown, depth: number = 0): void {
+    if (typeof value === 'string') {
+      for (const [word] of value.slice(0, 20_000).matchAll(WORD)) {
+        if (!isIdentifying(word)) continue;
+        const key: string = word.toLowerCase();
+        // Setting it again moves it to the end, so the oldest word is always first.
+        this.#words.delete(key);
+        this.#words.set(key, Date.now());
+      }
+      while (this.#words.size > MAX_SEEN) {
+        const [oldest] = this.#words.keys();
+        if (oldest !== undefined) this.#words.delete(oldest);
+      }
+    } else if (typeof value === 'number') {
+      this.observe(String(value), depth);
+    } else if (typeof value === 'object' && value !== null && depth < MAX_DEPTH) {
+      for (const item of Object.values(value)) this.observe(item, depth + 1);
+    }
+  }
+
+  /** Replaces the remembered words, except those in `keep`, such as the names of tools. */
+  redact(text: string, keep: readonly string[]): string {
+    const oldest: number = Date.now() - SEEN_FOR_MS;
+    const kept: Set<string> = new Set(
+      keep.flatMap((name): string[] => [
+        name.toLowerCase(),
+        ...(name.toLowerCase().match(WORD) ?? []),
+      ]),
+    );
+    return text
+      .replace(WORD, (word: string): string => {
+        const key: string = word.toLowerCase();
+        return !kept.has(key) && (this.#words.get(key) ?? 0) > oldest ? PLACEHOLDER : word;
+      })
+      .replace(/\[redacted\](?:[ ,]+\[redacted\])+/g, PLACEHOLDER);
+  }
+}
+
+// Capitalized words of four letters or more, and words with at least two digits.
+function isIdentifying(word: string): boolean {
+  return (/^\p{Lu}/u.test(word) && word.length >= 4) || (word.match(/\p{N}/gu)?.length ?? 0) >= 2;
+}

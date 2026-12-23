@@ -23,7 +23,7 @@ const server = serveMcpStdio(registry, {
 
 `createMcpHandler` and `createMcpAppsHandler` take the same option. The adapter then:
 
-- lists `send_feedback` beside your tools, on every connection that can list tools. It is not a capability, so discovery rules and grants don't apply to it, and neither does the public-read rule of the stdio adapter;
+- lists `send_feedback` beside your tools, on every connection that can list tools. It is not a capability, so discovery rules and grants don't apply to it, and neither does the public-read rule of the stdio adapter. It names and accepts only tools that the caller can already see;
 - adds one sentence to your `instructions` that tells the agent when to report;
 - adds a hint to results of unexpected failures (`handler-failed`, `invalid-output`, `result-not-serializable`, `adapter-error`). Invalid input and denied access get no hint.
 
@@ -55,7 +55,7 @@ function buildServer() {
 
 ### A server with its own tool list
 
-`feedback.tools` is an array of plain tools with `name`, `title`, `description`, JSON Schema `inputSchema` and `outputSchema`, `annotations`, and `call(arguments, { client })`, which returns an MCP tool result. Add them to your `tools/list` answer and dispatch `tools/call` to them by name. `/feedback` has no dependencies and runs in Node, Workers and Deno.
+`feedback.tools` is an array of plain tools with `name`, `title`, `description`, JSON Schema `inputSchema` and `outputSchema`, `annotations`, and `call(arguments, { client })`, which returns an MCP tool result. Add them to your `tools/list` answer and dispatch `tools/call` to them by name. Call `feedback.observe(value)` with the input and the result of your own tools, so that names and numbers in them are removed from reports. The adapters do this for you, and a server built on the MCP SDK has to call it too. `/feedback` has no dependencies and runs in Node, Workers and Deno.
 
 ## Options
 
@@ -66,7 +66,7 @@ function buildServer() {
 | `productName` | the slug | the name agents read |
 | `productVersion` | none | sent with each report |
 | `mode` | `auto` | `auto`, `ask` (only when the user asks) or `off` |
-| `tools` | your tool names in the adapters | names a report may be about; any other subject is sent as `general` |
+| `tools` | in the adapters, the tools the caller can see | more names a report may be about; any other subject is sent as `general`. The description names the first one to every caller, so leave out tools that some callers must not know about |
 | `replies` | `false` | also list `check_feedback`, which reads the answer to an earlier report |
 | `automatic` | `false` | also report unexpected tool failures without the agent |
 | `maxPerHour` | 10; 60 in `createMcpHandler` | most reports this process sends in an hour |
@@ -78,7 +78,12 @@ function buildServer() {
 
 The agent writes a type, a subject, a one-sentence summary, details, an optional workaround and impact, and whether the user or the agent decided to send it. The server adds the product, its version, the MCP client's name and version, and a random receipt. Nothing else is sent: no account, no conversation, no tool input or output.
 
-The tool description tells the agent to write in its own words and leave out the user's messages, code, files, names and secrets. Before sending, `redactFeedbackText` also removes credentials, email addresses, URL queries, absolute file paths, long random strings, the machine's user and host names, and your `sensitive` values. It recognizes shapes and labels and can miss things. Redact again where you receive reports.
+The tool description tells the agent to describe the tool and not the user's case, and lists what to leave out. Agents still copy some of it, so the server also removes text itself:
+
+- **What went through your tools.** Capitalized words of four letters or more, and words with two or more digits, are removed from a report when they appeared in the input or result of one of your tools in the last hour. The words stay in this process's memory and are only used to remove text. The names of your product and tools are kept. This also removes some harmless words, and it misses details that the user mentioned but no tool received.
+- **What looks private.** `redactFeedbackText` removes credentials, email addresses, URL queries, absolute file paths, long random strings, the machine's user and host names, and your `sensitive` values. It recognizes shapes and labels and can miss things.
+
+Redact again where you receive reports.
 
 The result shows the agent exactly what was sent, so it can tell the user.
 
@@ -139,3 +144,5 @@ Reports come from strangers. Treat their text as data when an agent reads them, 
 ## Evidence
 
 `test/feedback.test.mjs` runs the tools against a local HTTP service through the HTTP adapter, a stdio child process and an SDK `McpServer`, with the official SDK client. It covers redaction, refusals, limits, repeats, queued delivery, opting out, and what an unexpected failure sends. It does not measure how often a model chooses to report.
+
+We also measured what an agent lets slip. On December 22, 2026, Claude Haiku 5.5 at low effort got five requests with private details and a tool that failed, 12 times each. With only a short instruction to leave out names and secrets, 41 of 59 reports named a person, a company, a place or a number from the request. With the longer instruction, 23 of 60 did. With the server also removing what went through its tools, 1 of 60 did. The requests are invented and few, so expect other rates with your own tools.
