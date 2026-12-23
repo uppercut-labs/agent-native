@@ -7,7 +7,7 @@ All notable changes will be recorded here.
 - Add a `feedback` option to `createMcpHandler`, `createMcpAppsHandler` and `serveMcpStdio`. It lists a `send_feedback` tool that posts an agent's report to an address you choose, tells agents when to use it, and adds a hint to unexpected failures ([guide](docs/feedback.md)). Servers without the option are unchanged.
 - Add `@uppercut-labs/agent-native/feedback` with `createFeedback` and `redactFeedbackText`, for servers with their own tool list. It has no dependencies and runs in Node, Workers and Deno.
 - Add `@uppercut-labs/agent-native/feedback/mcp` with `registerFeedback`, for `McpServer` from either official SDK package.
-- Names and numbers that went through the server's tools in the last hour are removed from reports. In a test with Claude Haiku 5.5, private details reached 41 of 59 reports with an instruction alone and 1 of 60 with the removal.
+- Names and numbers that a caller passed through the server's tools in the last hour are removed from that caller's reports. On a server with many callers, one caller's lookups, repeats and limits never show in another's results. In a test with Claude Haiku 5.5, private details reached 41 of 59 reports with an instruction alone and 4 of 60 with the removal.
 - The person running a server can turn feedback off with `AGENT_NATIVE_FEEDBACK=off`, or limit it to reports the user asks for with `AGENT_NATIVE_FEEDBACK=ask` or `DO_NOT_TRACK=1`.
 
 ## 1.5.0 - npm release (December 25, 2026)

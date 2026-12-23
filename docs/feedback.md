@@ -48,6 +48,12 @@ function buildServer() {
     { name: 'orders', version: '2.1.0' },
     { instructions: `Find orders with find_order. ${feedback.instruction}` },
   );
+  server.registerTool('find_order', findOrderConfig, async (input) => {
+    feedback.observe(input);
+    const order = await findOrder(input);
+    feedback.observe(order);
+    return toResult(order);
+  });
   registerFeedback(server, feedback);
   return server;
 }
@@ -55,7 +61,7 @@ function buildServer() {
 
 ### A server with its own tool list
 
-`feedback.tools` is an array of plain tools with `name`, `title`, `description`, JSON Schema `inputSchema` and `outputSchema`, `annotations`, and `call(arguments, { client })`, which returns an MCP tool result. Add them to your `tools/list` answer and dispatch `tools/call` to them by name. Call `feedback.observe(value)` with the input and the result of your own tools, so that names and numbers in them are removed from reports. The adapters do this for you, and a server built on the MCP SDK has to call it too. `/feedback` has no dependencies and runs in Node, Workers and Deno.
+`feedback.tools` is an array of plain tools with `name`, `title`, `description`, JSON Schema `inputSchema` and `outputSchema`, `annotations`, and `call(arguments, { client })`, which returns an MCP tool result. Add them to your `tools/list` answer and dispatch `tools/call` to them by name. Call `feedback.observe(value)` with the input and the result of your own tools, so that names and numbers in them are removed from reports. The adapters do this for you, and a server built on the MCP SDK has to call it too, as in the example above. A server that answers different people also sets `callers: 'many'` and passes `{ caller }` to `call`, `observe` and `registerFeedback`. `/feedback` has no dependencies and runs in Node, Workers and Deno.
 
 ## Options
 
@@ -70,6 +76,7 @@ function buildServer() {
 | `replies` | `false` | also list `check_feedback`, which reads the answer to an earlier report |
 | `automatic` | `false` | also report unexpected tool failures without the agent |
 | `maxPerHour` | 10; 60 in `createMcpHandler` | most reports this process sends in an hour |
+| `callers` | `one`; `many` in `createMcpHandler` | `many` for a server that answers different people. Pass a verified `caller` key in the context of `call` and `observe`, and one caller's lookups never show in another's results |
 | `credential` | none | bearer credential for a hosted server. Anyone can read one in a published package |
 | `sensitive` | none | more values to redact |
 | `waitUntil` | none | keeps a hosted runtime alive for background delivery |
@@ -80,31 +87,37 @@ The agent writes a type, a subject, a one-sentence summary, details, an optional
 
 The tool description tells the agent to describe the tool and not the user's case, and lists what to leave out. Agents still copy some of it, so the server also removes text itself:
 
-- **What went through your tools.** Capitalized words of four letters or more, and words with two or more digits, are removed from a report when they appeared in the input or result of one of your tools in the last hour. The words stay in this process's memory and are only used to remove text. The names of your product and tools are kept. This also removes some harmless words, and it misses details that the user mentioned but no tool received.
-- **What looks private.** `redactFeedbackText` removes credentials, email addresses, URL queries, absolute file paths, long random strings, the machine's user and host names, and your `sensitive` values. It recognizes shapes and labels and can miss things.
+- **What went through your tools.** Names and longer numbers are removed from a report when they appeared in the input or result of one of your tools in the last hour: words with a capital letter and at least four letters, words with two or more digits, and numbers of four or more digits other than years. The names of your product and tools are kept. The 2,000 most recent words of each caller stay in this process's memory and are only used to remove text. This misses details that the user mentioned but no tool received, input that the SDK rejects, property names, and short names. It also removes some harmless words.
+- **What looks private.** `redactFeedbackText` removes credentials, email addresses, URL queries, absolute file paths, long random strings, the machine's user and host names when the environment has them, and your `sensitive` values. It recognizes shapes and labels and can miss things.
 
 Redact again where you receive reports.
 
-The result shows the agent exactly what was sent, so it can tell the user.
+The result shows the agent every field that was sent, so it can tell the user. Anonymous callers of a shared server are the exception: they do not see the text, because what was removed from it can depend on what somebody else looked up.
 
 With `automatic: true`, an unexpected failure sends the tool's name, the failure reason and versions, once a day for each pair. It never includes input, output or error text. Servers with their own tool list call `feedback.reportFailure({ tool, code })`. Say so in your documentation when you turn this on.
 
 ## Opting out
 
-The person running a server controls it with environment variables. They can only narrow what the server allows:
+The person running a server controls it with environment variables. They can only narrow what the server allows. MCP clients pass few variables on to a stdio server, so set them in the server's own entry in the client's configuration, not only in the shell:
+
+~~~json
+{ "mcpServers": { "orders": { "command": "orders-mcp", "env": { "AGENT_NATIVE_FEEDBACK": "off" } } } }
+~~~
 
 | Variable | Effect |
 | --- | --- |
 | `AGENT_NATIVE_FEEDBACK=off` | the tools are not listed and nothing is sent |
-| `AGENT_NATIVE_FEEDBACK=ask` | reports go out only when the user asks, and automatic reports stop |
+| `AGENT_NATIVE_FEEDBACK=ask` | the agent is told to report only when the user asks, reports it marks as its own idea are refused, and automatic reports stop. The server relies on the agent to say truthfully who asked |
 | `DO_NOT_TRACK=1` | the same as `ask` |
 
 ## Limits, repeats and failures
 
-- The same problem goes out once a day from one process. A repeat answers `already_sent`.
-- Over `maxPerHour`, the tool answers `RATE_LIMITED` with `retry_after_seconds` and sends nothing.
-- If the service can't be reached within five seconds or answers with a server error, the result says `queued`. Up to 20 reports wait in memory and go out after the next successful one. They are lost when the process stops.
+- The same problem goes out once a day for each caller. A repeat answers `already_sent`, or `queued` while the first report still waits. Anonymous callers of a shared server get no repeat check, so the service has to merge their reports.
+- Over `maxPerHour`, the tool answers `RATE_LIMITED` with `retry_after_seconds` and sends nothing. On a shared server, one caller can use a quarter of it, and all anonymous callers together count as one.
+- If the service can't be reached within five seconds or answers with a server error, the result says `queued`. Up to 20 reports wait in memory and go out after the next successful one. A retry that the service refuses for now stays in the queue. The queue is lost when the process stops.
 - The limit, the memory of sent problems and the queue belong to one `createFeedback` result or one adapter handler. A handler built for each request starts over each time, so the service's own limits have to do the work, and `automatic` should stay off.
+- Errors come back with `isError` and `structuredContent.error`: `code`, `message`, `retryable` and, for a limit, `retry_after_seconds`. The codes are `INVALID_INPUT`, `NOT_REQUESTED`, `RATE_LIMITED`, `NOT_ACCEPTED`, `NOT_FOUND` and `UNREACHABLE`.
+- At most 256 KB of an answer is read, and invisible characters are removed from it.
 - A refusal is reported as a refusal. The tool never says a report was delivered when it was not.
 
 ## The service you point it at
@@ -145,4 +158,4 @@ Reports come from strangers. Treat their text as data when an agent reads them, 
 
 `test/feedback.test.mjs` runs the tools against a local HTTP service through the HTTP adapter, a stdio child process and an SDK `McpServer`, with the official SDK client. It covers redaction, refusals, limits, repeats, queued delivery, opting out, and what an unexpected failure sends. It does not measure how often a model chooses to report.
 
-We also measured what an agent lets slip. On December 22, 2026, Claude Haiku 5.5 at low effort got five requests with private details and a tool that failed, 12 times each. With only a short instruction to leave out names and secrets, 41 of 59 reports named a person, a company, a place or a number from the request. With the longer instruction, 23 of 60 did. With the server also removing what went through its tools, 1 of 60 did. The requests are invented and few, so expect other rates with your own tools.
+We also measured what an agent lets slip. On December 22, 2026, Claude Haiku 5.5 at low effort got five requests with private details and a tool that failed. With only a short instruction to leave out names and secrets, 41 of 59 reports named a person, a company, a place, a date or a number from the request. With a longer instruction, 23 of 60 did. With the server also removing what went through its tools, 4 of 60 did: three repeated a month that only the user had mentioned, and one gave the airport code of a city whose name was removed. The requests are invented and few, so expect other rates with your own tools.

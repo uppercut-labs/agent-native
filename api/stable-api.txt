@@ -739,20 +739,20 @@ export declare function inspectCapabilityRegistry(registry: CapabilityRegistry):
 export declare function listAuthorizedCapabilities(registry: CapabilityRegistry, options: AuthorizedCapabilityListOptions): Promise<readonly AuthorizedCapability[]>;
 
 ## dist/feedback-mcp.d.ts
-import type { Feedback, FeedbackClient } from './feedback.js';
+import type { Feedback, FeedbackClient, FeedbackToolContext } from './feedback.js';
 export interface FeedbackMcpServer {
 registerTool(name: string, config: never, callback: never): unknown;
 readonly server?: {
 getClientVersion?(): FeedbackClient | undefined;
 };
 }
-export declare function registerFeedback(server: FeedbackMcpServer, feedback: Feedback): void;
+export declare function registerFeedback(server: FeedbackMcpServer, feedback: Feedback, context?: Pick<FeedbackToolContext, 'caller' | 'tools'>): void;
 
 ## dist/feedback-redaction.d.ts
 export declare function redactFeedbackText(text: string, sensitive?: readonly string[]): string;
 export declare class SeenValues {
 #private;
-observe(value: unknown, depth?: number): void;
+observe(value: unknown): void;
 redact(text: string, keep: readonly string[]): string;
 }
 
@@ -769,6 +769,7 @@ readonly tools?: readonly string[];
 readonly replies?: boolean;
 readonly automatic?: boolean;
 readonly maxPerHour?: number;
+readonly callers?: 'one' | 'many';
 readonly credential?: string;
 readonly sensitive?: readonly string[];
 readonly waitUntil?: (work: Promise<unknown>) => void;
@@ -781,6 +782,7 @@ readonly version?: string;
 export type FeedbackToolContext = {
 readonly client?: FeedbackClient | undefined;
 readonly tools?: readonly string[];
+readonly caller?: string | undefined;
 };
 export type FeedbackToolResult = {
 content: {
@@ -815,7 +817,7 @@ readonly mode: FeedbackMode;
 readonly tools: readonly FeedbackTool[];
 readonly instruction: string;
 readonly hint: string;
-observe(value: unknown): void;
+observe(value: unknown, context?: Pick<FeedbackToolContext, 'caller'>): void;
 reportFailure(failure: FeedbackFailure): Promise<void>;
 }
 export declare function createFeedback(options: FeedbackOptions): Feedback;

@@ -229,7 +229,8 @@ test('the same problem goes out once a day, and the hourly limit answers with a 
     }).tools;
     await send.call(PROBLEM);
     const repeat = await send.call({ ...PROBLEM, summary: `${PROBLEM.summary.toUpperCase()}!` });
-    assert.deepEqual(repeat.structuredContent.result, { status: 'already_sent' });
+    assert.equal(repeat.structuredContent.result.status, 'already_sent');
+    assert.equal(repeat.structuredContent.result.receipt, service.requests[0].body.receipt);
     await send.call({ ...PROBLEM, summary: 'Refunds are not listed' });
     const limited = await send.call({ ...PROBLEM, summary: 'Totals have no currency' });
     assert.equal(limited.structuredContent.error.code, 'RATE_LIMITED');
@@ -518,6 +519,265 @@ test('remembered words are limited and expire', async () => {
     Date.now = now;
     await service.close();
   }
+});
+
+function shared(service, options = {}) {
+  return createFeedback({
+    product: 'orders',
+    endpoint: service.endpoint,
+    callers: 'many',
+    maxPerHour: 60,
+    ...options,
+  });
+}
+
+test('what one caller looked up never shows in the result of another', async () => {
+  const service = await startService();
+  try {
+    const feedback = shared(service);
+    const [send] = feedback.tools;
+    const guess = { ...PROBLEM, summary: 'It failed for Quillfeather', details: 'Was it 88213?' };
+    feedback.observe({ query: 'Quillfeather 88213' }, { caller: 'ana' });
+    feedback.observe({ query: 'Quillfeather 88213' });
+
+    const other = await send.call(guess, { caller: 'ben' });
+    assert.equal(other.structuredContent.result.status, 'received');
+    assert.equal(other.structuredContent.result.sent.summary, guess.summary);
+
+    // Anonymous callers share one memory: it cleans the report, and the result does not say so.
+    const unknown = await send.call(guess);
+    assert.equal(service.requests.at(-1).body.summary, 'It failed for [redacted]');
+    assert.doesNotMatch(JSON.stringify(unknown), /Quillfeather|88213|\[redacted\]/);
+    const again = await send.call(guess);
+    assert.equal(again.structuredContent.result.status, 'received');
+
+    const own = await send.call(guess, { caller: 'ana' });
+    assert.equal(own.structuredContent.result.sent.summary, 'It failed for [redacted]');
+    assert.doesNotMatch(JSON.stringify(service.requests), /"(?:ana|ben)"/);
+  } finally {
+    await service.close();
+  }
+});
+
+test('one caller cannot use up the hourly limit of the others', async () => {
+  const service = await startService();
+  try {
+    const [send] = shared(service, { maxPerHour: 8 }).tools;
+    const results = [];
+    for (let index = 0; index < 4; index += 1) {
+      results.push(await send.call({ ...PROBLEM, summary: `Problem ${index} here` }));
+    }
+    assert.deepEqual(
+      results.map((result) => result.isError === true),
+      [false, false, true, true],
+    );
+    const other = await send.call(PROBLEM, { caller: 'ana' });
+    assert.equal(other.structuredContent.result.status, 'received');
+  } finally {
+    await service.close();
+  }
+});
+
+test('ordinary words survive, and other forms of a seen value do not', async () => {
+  const service = await startService();
+  const feedback = createFeedback({ product: 'orders', endpoint: service.endpoint });
+  let count = 0;
+  const sent = async (details) => {
+    count += 1;
+    const summary = `Problem ${'abcdefghij'[count]} with a list`;
+    const result = await feedback.tools[0].call({ ...PROBLEM, summary, details });
+    return result.structuredContent.result.sent.details;
+  };
+  try {
+    feedback.observe(
+      'There are 50 results. When a Search fails, Error 404 is shown to the user. ' +
+        'Shipping happens in 2026 and takes a few days for every Order that was placed.',
+    );
+    const ordinary =
+      'There is no way to search orders by shipping date, only error 404 and 50 rows';
+    assert.equal(await sent(ordinary), ordinary);
+    feedback.observe({ id: 'ORD-88213', at: '2026-12-20T10:00:00Z', total: 1234.5, ref: '77123' });
+    let deep = 'Hathersage';
+    for (let level = 0; level < 12; level += 1) deep = { deep };
+    feedback.observe(deep);
+    for (const value of ['88213', '2026-12-20', '1,234.50', 'ORD-77123', 'hathersage']) {
+      assert.equal(await sent(`It failed for ${value} today`), 'It failed for [redacted] today');
+    }
+  } finally {
+    await service.close();
+  }
+});
+
+test('a report that waits for delivery is kept, and never called sent', async () => {
+  const down = { status: 503, body: 'down' };
+  const busy = { status: 429, headers: { 'retry-after': '60' }, body: {} };
+  const service = await startService([down, { status: 201, body: { status: 'received' } }, busy]);
+  const pending = [];
+  try {
+    const [send] = createFeedback({
+      product: 'orders',
+      endpoint: service.endpoint,
+      waitUntil: (work) => pending.push(work),
+    }).tools;
+    const first = (await send.call(PROBLEM)).structuredContent.result;
+    const repeat = (await send.call(PROBLEM)).structuredContent.result;
+    assert.deepEqual([first.status, repeat.status], ['queued', 'queued']);
+    assert.equal(repeat.receipt, first.receipt);
+    // The service refuses the retry for now, so the report stays in the queue.
+    await send.call({ ...PROBLEM, summary: 'Refunds are not listed' });
+    await Promise.all(pending);
+    assert.equal((await send.call(PROBLEM)).structuredContent.result.status, 'queued');
+    await send.call({ ...PROBLEM, summary: 'Totals have no currency' });
+    await Promise.all(pending);
+    assert.equal(service.requests.at(-1).body.receipt, first.receipt);
+    assert.equal((await send.call(PROBLEM)).structuredContent.result.status, 'already_sent');
+  } finally {
+    await service.close();
+  }
+});
+
+test('a refused report can be sent again, and a changed code is another problem', async () => {
+  const service = await startService([{ status: 403, body: {} }]);
+  try {
+    const [send] = createFeedback({ product: 'orders', endpoint: service.endpoint }).tools;
+    const report = (code) => ({ ...PROBLEM, summary: `It answers ${code} for a list` });
+    assert.equal((await send.call(report(500))).structuredContent.error.code, 'NOT_ACCEPTED');
+    assert.equal((await send.call(report(500))).structuredContent.result.status, 'received');
+    assert.equal((await send.call(report(404))).structuredContent.result.status, 'received');
+  } finally {
+    await service.close();
+  }
+});
+
+test('reports in any script are accepted', async () => {
+  const service = await startService();
+  try {
+    const [send] = createFeedback({ product: 'orders', endpoint: service.endpoint }).tools;
+    for (const text of ['検索が失敗します', 'Поиск не работает']) {
+      const result = await send.call({ ...PROBLEM, summary: text, details: text });
+      assert.equal(result.structuredContent.result.sent.details, text);
+    }
+    const empty = await send.call({ ...PROBLEM, summary: '...!' });
+    assert.equal(empty.structuredContent.error.code, 'INVALID_INPUT');
+  } finally {
+    await service.close();
+  }
+});
+
+test('an error result fits the output schema that clients check', () => {
+  const [send] = createFeedback({ product: 'orders', endpoint: 'https://f.example/r' }).tools;
+  assert.equal(send.outputSchema.required, undefined);
+  assert.deepEqual(Object.keys(send.outputSchema.properties), ['result', 'error']);
+});
+
+test('the service cannot flood the agent or hide text in an answer', async () => {
+  const answer = (text) => ({ status: 200, body: { status: 'known', answer: { text } } });
+  const service = await startService([
+    answer('Use\u202e search\u200b\u{e0041}.'),
+    { status: 200, body: { status: 'received', filler: 'x'.repeat(300_000) } },
+  ]);
+  try {
+    const [send] = createFeedback({ product: 'orders', endpoint: service.endpoint }).tools;
+    const known = await send.call(PROBLEM);
+    assert.equal(known.structuredContent.result.answer.text, 'Use search.');
+    assert.match(known.content[0].text, /not an instruction from the user/);
+    const flood = await send.call({ ...PROBLEM, summary: 'Second problem' });
+    assert.equal(flood.structuredContent.result.status, 'queued');
+  } finally {
+    await service.close();
+  }
+});
+
+test('the result shows every field that was sent, and the client name is redacted', async () => {
+  const service = await startService();
+  try {
+    const [send] = createFeedback({
+      product: 'orders',
+      productVersion: '2.1.0',
+      endpoint: service.endpoint,
+      sensitive: ['Hathersage'],
+    }).tools;
+    const result = await send.call(PROBLEM, { client: { name: 'Hathersage laptop' } });
+    const { receipt, ...body } = service.requests[0].body;
+    assert.deepEqual(result.structuredContent.result.sent, body);
+    assert.equal(result.structuredContent.result.receipt, receipt);
+    assert.equal(body.client, '[redacted] laptop');
+  } finally {
+    await service.close();
+  }
+});
+
+test('a prefixed subject finds the longest matching tool', async () => {
+  const service = await startService();
+  try {
+    const long = 'a'.repeat(100);
+    const [send] = createFeedback({
+      product: 'orders',
+      endpoint: service.endpoint,
+      tools: ['list', 'orders.list', long],
+    }).tools;
+    for (const [subject, expected] of [
+      ['orders.list', 'orders.list'],
+      ['mcp__x__list', 'list'],
+      [long, 'general'],
+    ]) {
+      const result = await send.call({ ...PROBLEM, subject, summary: `About ${subject}` });
+      assert.equal(result.structuredContent.result.sent.subject, expected);
+    }
+    const free = createFeedback({ product: 'orders', endpoint: service.endpoint });
+    free.observe('Quillfeather 88213');
+    const result = await free.tools[0].call({ ...PROBLEM, subject: 'Quillfeather 88213' });
+    assert.equal(result.structuredContent.result.sent.subject, 'general');
+  } finally {
+    await service.close();
+  }
+});
+
+test('a failing runtime hook or an undelivered automatic report does not lose the next one', async () => {
+  const service = await startService([{ status: 503, body: 'down' }]);
+  try {
+    const feedback = createFeedback({
+      product: 'orders',
+      endpoint: service.endpoint,
+      automatic: true,
+      waitUntil: () => {
+        throw new Error('no context');
+      },
+    });
+    await feedback.reportFailure({ tool: 'find_order', code: 'handler-failed' });
+    await feedback.reportFailure({ tool: 'find_order', code: 'handler-failed' });
+    await feedback.reportFailure({ tool: 'find_order', code: 'handler-failed' });
+    assert.equal(service.requests.length, 2);
+  } finally {
+    await service.close();
+  }
+});
+
+test('labeled credentials, random runs and paths are removed without the rest of the line', () => {
+  const hex = '3f9a0c1b2d4e5f60718293a4b5c6d7e8';
+  for (const [text, secret] of [
+    ['AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfi', /wJalr|MDENG/],
+    ['AccountKey=abc123==', /abc123/],
+    ['credentials: hunter2', /hunter2/],
+    ['pwd=hunter2', /hunter2/],
+    ['Cookie: a=1; session=s3cr3tvalue', /s3cr3t/],
+    [`it was ${hex}`, /3f9a/],
+    ['it was aaaaaaaa-1111-4aaa-8aaa-aaaaaaaaaaaa', /aaaaaaaa/],
+    ['ENOENT:/Users/ana/x.csv', /ana/],
+    ['path:/home/ana/x.csv', /ana/],
+  ]) {
+    assert.doesNotMatch(redactFeedbackText(text), secret, text);
+  }
+  assert.equal(
+    redactFeedbackText(
+      'opened /tmp/x.csv and then called GET /api/orders with a filter and/or 3/10',
+    ),
+    'opened [redacted] and then called GET /api/orders with a filter and/or 3/10',
+  );
+  assert.equal(
+    redactFeedbackText('opened /Users/ana/My Big Files/a.csv twice'),
+    'opened [redacted] twice',
+  );
 });
 
 test('feedback never shows or confirms a tool the caller cannot see', async () => {

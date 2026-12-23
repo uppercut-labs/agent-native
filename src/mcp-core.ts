@@ -376,6 +376,11 @@ export function resolveFeedback(
   };
 }
 
+// The verified person behind a call. Everybody else counts as anonymous.
+function feedbackCaller({ caller }: McpExecutionContext): string | undefined {
+  return caller.kind === 'authenticated' ? caller.subject : undefined;
+}
+
 // Failures that are the server's to fix. Bad input, denied access and hidden tools are not.
 function isUnexpectedFailure(reason: McpToolFailureReason): boolean {
   return (
@@ -603,7 +608,6 @@ export async function buildMcpServer(
       if (!isDestructiveCapabilityExposed(definition, 'mcp', projection.surfaceExposure)) {
         return fail('not-exposed', toolError('Capability not found.'));
       }
-      projection.feedback?.observe(input);
       let controller: AbortController = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
       const timeout: Promise<TimeoutOutcome> = new Promise<TimeoutOutcome>(
@@ -621,6 +625,7 @@ export async function buildMcpServer(
         } catch {
           return { kind: 'unavailable' as const };
         }
+        projection.feedback?.observe(input, { caller: feedbackCaller(context) });
         const result: ExecutionResult = await executeCapability(registry, {
           identity: definition.identity,
           runtime: 'server',
@@ -629,6 +634,9 @@ export async function buildMcpServer(
           authorization: context.authorization,
           signal: controller.signal,
         });
+        if (result.kind === 'success') {
+          projection.feedback?.observe(result.value, { caller: feedbackCaller(context) });
+        }
         return { kind: 'complete' as const, result };
       })();
 
@@ -668,7 +676,6 @@ export async function buildMcpServer(
           );
 
         const structuredContent: { result: unknown } = { result: JSON.parse(valueJson) as unknown };
-        projection.feedback?.observe(structuredContent.result);
         const text: string = JSON.stringify(structuredContent);
         return {
           content: [{ type: 'text' as const, text }],
@@ -704,6 +711,7 @@ export async function buildMcpServer(
         await tool.call(input, {
           client: server.server.getClientVersion(),
           tools: visibleToolNames,
+          caller: await policy.resolveExecutionContext().then(feedbackCaller, () => undefined),
         }),
     );
   }
@@ -732,7 +740,7 @@ export function createMcpHandlerWithAppRegistration(
     ...resolveFeedback(
       options.feedback === undefined
         ? undefined
-        : { maxPerHour: REMOTE_FEEDBACK_PER_HOUR, ...options.feedback },
+        : { maxPerHour: REMOTE_FEEDBACK_PER_HOUR, ...options.feedback, callers: 'many' },
       toolNames,
       options.instructions,
     ),
