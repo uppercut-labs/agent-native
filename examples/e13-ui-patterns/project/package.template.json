@@ -10,12 +10,12 @@
     "serve": "npm run build && node src/server.mjs"
   },
   "dependencies": {
-    "@modelcontextprotocol/client": "2.3.0",
-    "@modelcontextprotocol/ext-apps": "2.0.3",
-    "@modelcontextprotocol/server": "2.3.0",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/ext-apps": "2.2.0",
+    "@modelcontextprotocol/server": "2.6.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "zod": "4.6.5"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "acorn": "8.19.0",

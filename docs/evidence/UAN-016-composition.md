@@ -18,7 +18,7 @@ contract-only import.
 Use the required Node release from the repository root:
 
 ```sh
-export PATH=/Users/research/.nvm/versions/node/v24.18.0/bin:$PATH
+export PATH=<node-24.18.0-bin>:$PATH
 npm run typecheck
 npm run lint
 npm run format:check

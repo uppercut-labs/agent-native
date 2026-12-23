@@ -814,6 +814,7 @@ readonly client?: FeedbackClient;
 };
 export interface Feedback {
 readonly mode: FeedbackMode;
+readonly callers: 'one' | 'many';
 readonly tools: readonly FeedbackTool[];
 readonly instruction: string;
 readonly hint: string;
@@ -1179,7 +1180,7 @@ export type McpAdapterOptions = {
 readonly endpoint?: string;
 readonly serverInfo?: McpServerInfo;
 readonly instructions?: string;
-readonly feedback?: FeedbackOptions;
+readonly feedback?: FeedbackOptions | Feedback;
 readonly surfaceExposure?: CapabilitySurfaceExposure;
 readonly maxRequestBytes?: number;
 readonly deadlineMs?: number;
@@ -1232,7 +1233,7 @@ export declare function validateServerIdentity(serverInfo: McpServerInfo | undef
 export declare function isPublicRead(definition: CapabilityDefinition<unknown, unknown>): boolean;
 export declare function serverBindingsFor(registry: CapabilityRegistry, definition: CapabilityDefinition<unknown, unknown>): readonly CapabilityBinding[];
 export declare function resolveToolNames(registry: CapabilityRegistry, options: Pick<McpAdapterOptions, 'toolName'>): ReadonlyMap<string, string>;
-export declare function resolveFeedback(options: FeedbackOptions | undefined, toolNames: ReadonlyMap<string, string>, instructions: string | undefined): Pick<McpProjection, 'feedback' | 'instructions'>;
+export declare function resolveFeedback(options: FeedbackOptions | Feedback | undefined, toolNames: ReadonlyMap<string, string>, instructions: string | undefined): Pick<McpProjection, 'feedback' | 'instructions'>;
 export declare function mcpToolName(identity: CapabilityDefinition<unknown, unknown>['identity']): string;
 declare function sdkSchema(schema: Readonly<Record<string, unknown>>): StandardSchemaWithJSON<unknown, unknown>;
 export declare function buildMcpServer(registry: CapabilityRegistry, projection: McpProjection, policy: McpConnectionPolicy | undefined, appRegistration?: McpAppRegistration): Promise<McpServer>;
@@ -1245,7 +1246,7 @@ import type { Readable, Writable } from 'node:stream';
 import type { CapabilityDefinition } from './core/contracts.js';
 import type { CapabilityRegistry } from './core/registry.js';
 import type { CapabilitySurfaceExposure } from './discovery.js';
-import type { FeedbackOptions } from './feedback.js';
+import type { Feedback, FeedbackOptions } from './feedback.js';
 import { type McpExecutionContext, type McpServerInfo, type McpToolFailure } from './mcp-core.js';
 export type McpStdioOptions = {
 readonly resolveExecutionContext: () => McpExecutionContext | Promise<McpExecutionContext>;
@@ -1257,7 +1258,7 @@ readonly toolName?: (definition: CapabilityDefinition<unknown, unknown>) => stri
 readonly onToolFailure?: (failure: McpToolFailure) => void | Promise<void>;
 readonly serverInfo?: McpServerInfo;
 readonly instructions?: string;
-readonly feedback?: FeedbackOptions;
+readonly feedback?: FeedbackOptions | Feedback;
 readonly legacy?: 'serve' | 'reject';
 readonly input?: Readable;
 readonly output?: Writable;

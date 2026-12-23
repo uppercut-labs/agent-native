@@ -2,13 +2,13 @@
 
 To wrap a working site’s existing operation, follow [adopt an existing site](adopt-existing-site.md).
 
-Agent Native `1.6.0` requires Node.js 22 or newer. Install the package and only the peers your application imports:
+Agent Native `1.5.0` requires Node.js 22 or newer. Install the package and only the peers your application imports:
 
 ```sh
-npm install @uppercut-labs/agent-native@1.6.0
+npm install @uppercut-labs/agent-native@1.5.0
 ```
 
-The published 1.6.0 package leaves the `docs/evidence/` build notes out of the archive; they stay in the repository, where the guides link to them. 1.6.0 added [feedback from agents](feedback.md). 1.5.0 added [security rule](rule-evaluation.md) and [prompt-injection](security-evaluation.md) evaluation. 1.4.0 added [MCP over stdio](mcp-stdio.md), 1.3.0 added the [Cursor harness adapter](harness-cursor.md), 1.2.0 added [UI subpaths](mcp-apps.md#interactive-ui-patterns-e13) and 1.1.0 added the [site-publication executable](site-publication.md) and `/publication` API. The `main` branch builds 1.6.0 (MCP over stdio merged in [PR #17](https://github.com/uppercut-labs/agent-native/pull/17)). Install from npm rather than a GitHub tag.
+The published 1.5.0 package leaves the `docs/evidence/` build notes out of the archive; they stay in the repository, where the guides link to them. 1.5.0 added [feedback from agents](feedback.md), and [security rule](rule-evaluation.md) and [prompt-injection](security-evaluation.md) evaluation. 1.4.0 added [MCP over stdio](mcp-stdio.md), 1.3.0 added the [Cursor harness adapter](harness-cursor.md), 1.2.0 added [UI subpaths](mcp-apps.md#interactive-ui-patterns-e13) and 1.1.0 added the [site-publication executable](site-publication.md) and `/publication` API. The `main` branch builds 1.5.0 (MCP over stdio merged in [PR #17](https://github.com/uppercut-labs/agent-native/pull/17)). Install from npm rather than a GitHub tag.
 
 If you intentionally need the **older 1.0.1 release**, its public GitHub archive can be installed separately. In a disposable directory, download and verify both release files before installing that archive:
 
@@ -32,7 +32,7 @@ There is no general `agent-native` or `agent-native init` executable. Applicatio
 Add Zod for the schema adapter, then save the following as `quickstart.mjs` in your application:
 
 ```sh
-npm install zod@4.6.5
+npm install zod@4.6.7
 ```
 
 ```js
@@ -77,12 +77,12 @@ The root, contracts, composition, registry, executor, browser, HTTP, CLI and ini
 | harness/mcp-bridge | Node 22+ built-ins; no MCP SDK dependency |
 | harness/codex | Node 22+ and an installed Codex CLI with ChatGPT sign-in; no provider SDK dependency |
 | harness/cursor | Node 22+ and @cursor/sdk (>=1.5.5 <2.0.0); the application passes its Cursor API key to the factory |
-| schema/zod | zod 4.6.x (4.6.5 or later patch; tested with 4.6.5 and 4.6.6) |
-| mcp or next | @modelcontextprotocol/server@2.3.0 |
-| mcp/stdio | Node 22+ and @modelcontextprotocol/server@2.3.0 |
+| schema/zod | zod 4.6.x (4.6.7 or later patch; earlier patches have [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)) |
+| mcp or next | @modelcontextprotocol/server 2.x from 2.3.0 (tested with 2.3.0 and 2.6.0) |
+| mcp/stdio | Node 22+ and @modelcontextprotocol/server 2.x from 2.3.0 |
 | feedback | none |
 | feedback/mcp | zod, and the MCP SDK your server already uses |
-| mcp-apps | @modelcontextprotocol/server@2.3.0 and @modelcontextprotocol/ext-apps@2.0.3 |
+| mcp-apps | @modelcontextprotocol/server 2.x from 2.3.0 and @modelcontextprotocol/ext-apps 2.x from 2.0.3 (tested with 2.0.3 and 2.2.0) |
 | astro | astro in the documented supported range |
 
 The package does not install optional peers automatically. Application-owned routes, client libraries, framework adapters and deployment hosts remain separate. For example, the Astro on-demand fixture also installs @astrojs/node; the Next fixture installs Next and React. The browser-only E06 fixture installs Zod for its own schema and has no MCP server dependency.

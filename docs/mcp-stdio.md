@@ -5,7 +5,7 @@
 It needs Node.js 22 or newer and the official server SDK as an optional peer:
 
 ~~~sh
-npm install @modelcontextprotocol/server@2.3.0
+npm install @modelcontextprotocol/server@2.6.0
 ~~~
 
 ## Serve a registry

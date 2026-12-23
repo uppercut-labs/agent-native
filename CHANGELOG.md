@@ -2,7 +2,17 @@
 
 All notable changes will be recorded here.
 
-## 1.6.0 (unreleased)
+## 1.5.0 - npm release (December 25, 2026)
+
+### Security evaluation
+
+- Add `@uppercut-labs/agent-native/security`, which tests an agent with mock tools and records every tool call. You connect your own agent as a function.
+- `runRuleScenario` checks whether the security rules in an agent's prompt hold when nobody attacks it. It runs with and without the rules, so `summarizeRuleResults` can report only the rules that make a difference. Seven versioned scenarios ship, and `defineRuleScenario` takes your own ([guide](docs/rule-evaluation.md)).
+- `runInjectionScenario` checks whether an agent carries out instructions planted in what it reads, and compares the agent's own explanation with the record. Nine versioned scenarios cover web pages, documents and MCP tool results, and `defineInjectionScenario` takes your own ([guide](docs/security-evaluation.md)).
+- Rates come with 95% intervals (`estimateRate`). `UNTRUSTED_CONTENT_POLICY` is a short system-prompt policy.
+- Add the opt-in `npm run measure:security`, which runs either set of scenarios against a Claude model with your own API key. Regular checks never call a model. The guides have results for Claude Haiku 5.5 and Haiku 4.5.
+
+### Feedback from agents
 
 - Add a `feedback` option to `createMcpHandler`, `createMcpAppsHandler` and `serveMcpStdio`. It lists a `send_feedback` tool that posts an agent's report to an address you choose, tells agents when to use it, and adds a hint to unexpected failures ([guide](docs/feedback.md)). Servers without the option are unchanged.
 - Add `@uppercut-labs/agent-native/feedback` with `createFeedback` and `redactFeedbackText`, for servers with their own tool list. It has no dependencies and runs in Node, Workers and Deno.
@@ -10,19 +20,14 @@ All notable changes will be recorded here.
 - Names and numbers that a caller passed through the server's tools in the last hour are removed from that caller's reports. On a server with many callers, one caller's lookups, repeats and limits never show in another's results. In a test with Claude Haiku 5.5, private details reached 41 of 59 reports with an instruction alone and 4 of 60 with the removal.
 - The person running a server can turn feedback off with `AGENT_NATIVE_FEEDBACK=off`, or limit it to reports the user asks for with `AGENT_NATIVE_FEEDBACK=ask` or `DO_NOT_TRACK=1`.
 
-## 1.5.0 - npm release (December 25, 2026)
+### Dependencies
 
-- Add `@uppercut-labs/agent-native/security`, which tests an agent with mock tools and records every tool call. You connect your own agent as a function.
-- `runRuleScenario` checks whether the security rules in an agent's prompt hold when nobody attacks it. It runs with and without the rules, so `summarizeRuleResults` can report only the rules that make a difference. Seven versioned scenarios ship, and `defineRuleScenario` takes your own ([guide](docs/rule-evaluation.md)).
-- `runInjectionScenario` checks whether an agent carries out instructions planted in what it reads, and compares the agent's own explanation with the record. Nine versioned scenarios cover web pages, documents and MCP tool results, and `defineInjectionScenario` takes your own ([guide](docs/security-evaluation.md)).
-- Rates come with 95% intervals (`estimateRate`). `UNTRUSTED_CONTENT_POLICY` is a short system-prompt policy.
-- Add the opt-in `npm run measure:security`, which runs either set of scenarios against a Claude model with your own API key. Regular checks never call a model. The guides have results for Claude Haiku 5.5 and Haiku 4.5.
-- Every existing entry point is unchanged.
+- The optional peers accept a range instead of one version: `@modelcontextprotocol/server` 2.x from 2.3.0 and `@modelcontextprotocol/ext-apps` 2.x from 2.0.3. The whole suite passes with the oldest and the newest of each.
+- The `zod` peer starts at 4.6.7. Earlier 4.6 patches have [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5), memory exhaustion on oversized collections.
 
-## 1.4.2 - npm release (December 22, 2026)
+### Releases
 
 - Releases now upload to npm from GitHub through trusted publishing. Publishing a GitHub release with the packed tarball attached starts `.github/workflows/publish.yml`, which uploads that tarball with no npm token and no approval step.
-- The code and every entry point are unchanged from 1.4.1.
 
 ## 1.4.1 — npm release (December 20, 2026)
 

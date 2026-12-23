@@ -11,7 +11,7 @@ permissions; discovery and execution still use the policies below.
 The MCP subpath needs the official server SDK as an explicit optional peer in the host project:
 
 ~~~sh
-npm install @modelcontextprotocol/server@2.3.0
+npm install @modelcontextprotocol/server@2.6.0
 ~~~
 
 Import the adapter from its isolated package subpath:

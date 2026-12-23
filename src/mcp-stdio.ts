@@ -14,7 +14,7 @@ import { createCapabilitySurfaceMap } from './core/composition.js';
 import type { CapabilityDefinition } from './core/contracts.js';
 import type { CapabilityRegistry } from './core/registry.js';
 import type { CapabilitySurfaceExposure } from './discovery.js';
-import type { FeedbackOptions } from './feedback.js';
+import type { Feedback, FeedbackOptions } from './feedback.js';
 import {
   buildMcpServer,
   isPublicRead,
@@ -53,7 +53,7 @@ export type McpStdioOptions = {
   readonly instructions?: string;
   // Adds a send_feedback tool that posts to the application's own feedback service. It is not a
   // capability, so the public-read rule does not apply to it.
-  readonly feedback?: FeedbackOptions;
+  readonly feedback?: FeedbackOptions | Feedback;
   // 'serve' (default) answers clients that open with the 2025 initialize handshake; 'reject'
   // accepts only 2026-07-28 envelope clients.
   readonly legacy?: 'serve' | 'reject';

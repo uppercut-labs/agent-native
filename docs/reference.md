@@ -3,7 +3,7 @@
 This page is generated from [package.json](../package.json) and the
 [CLI parser](https://github.com/uppercut-labs/agent-native/blob/main/src/cli.ts). Run `node docs-site/reference.mjs` after changing those
 sources. `npm run docs:check` fails if this page drifts. Agent Native
-`1.6.0`. Every entry point and its stability guarantee are listed in [stability](stability.md).
+`1.5.0`. Every entry point and its stability guarantee are listed in [stability](stability.md).
 
 ## Typed package entrypoints
 
@@ -127,7 +127,9 @@ export type McpAdapterOptions = {
   readonly instructions?: string;
   // Adds a send_feedback tool that posts to the application's own feedback service. It is not a
   // capability: every client that can list tools sees it, and grants do not apply to it.
-  readonly feedback?: FeedbackOptions;
+  // Pass a `createFeedback` result made with `callers: 'many'` when the handler is built for each
+  // request, so that limits and seen names outlive it.
+  readonly feedback?: FeedbackOptions | Feedback;
   readonly surfaceExposure?: CapabilitySurfaceExposure;
   readonly maxRequestBytes?: number;
   readonly deadlineMs?: number;

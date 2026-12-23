@@ -1,6 +1,6 @@
 # Make an existing website agent-native
 
-**Target:** Agent Native 1.6.0 · Node.js 22+ · an existing JavaScript/TypeScript website.
+**Target:** Agent Native 1.5.0 · Node.js 22+ · an existing JavaScript/TypeScript website.
 **Result:** A real operation the website already supports, available to an agent over an actual HTTP and/or MCP server surface, with the same input checks and explicit authorization the application expects.
 
 Agent Native is not a chatbot widget or an automatic site conversion tool. It defines reusable operations that software—including suitable agents—can discover and invoke through selected adapters. Your existing pages, functions and ownership rules remain your responsibility.
@@ -26,8 +26,8 @@ Compare any user-named stack or host with the package manifest, lockfile, actual
 In the consuming website repository with Node 22 or later, install the public package:
 
 ```sh
-npm install @uppercut-labs/agent-native@1.6.0
-npm install zod@4.6.5
+npm install @uppercut-labs/agent-native@1.5.0
+npm install zod@4.6.7
 ```
 
 Zod is only needed if you use the `/schema/zod` adapter. Check the app’s current pin
@@ -35,7 +35,7 @@ first; an incompatible schema peer can stay isolated in the separate sidecar ins
 of silently changing the existing website’s dependencies. To serve MCP, add the tested official server SDK peer separately:
 
 ```sh
-npm install @modelcontextprotocol/server@2.3.0
+npm install @modelcontextprotocol/server@2.6.0
 ```
 
 For official client verification, install `npm install --save-dev @modelcontextprotocol/client@2.3.0`.
