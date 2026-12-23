@@ -92,7 +92,9 @@ export type McpAdapterOptions = {
   readonly instructions?: string;
   // Adds a send_feedback tool that posts to the application's own feedback service. It is not a
   // capability: every client that can list tools sees it, and grants do not apply to it.
-  readonly feedback?: FeedbackOptions;
+  // Pass a `createFeedback` result made with `callers: 'many'` when the handler is built for each
+  // request, so that limits and seen names outlive it.
+  readonly feedback?: FeedbackOptions | Feedback;
   readonly surfaceExposure?: CapabilitySurfaceExposure;
   readonly maxRequestBytes?: number;
   readonly deadlineMs?: number;
@@ -350,9 +352,27 @@ export function resolveToolNames(
   return names;
 }
 
+function isFeedback(value: FeedbackOptions | Feedback): value is Feedback {
+  return 'observe' in value;
+}
+
+// A remote handler answers different people, so nothing one of them did may show to another.
+function remoteFeedback(
+  options: FeedbackOptions | Feedback | undefined,
+): FeedbackOptions | Feedback | undefined {
+  if (options === undefined) return undefined;
+  if (!isFeedback(options)) {
+    return { maxPerHour: REMOTE_FEEDBACK_PER_HOUR, ...options, callers: 'many' };
+  }
+  if (options.callers !== 'many') {
+    throw new TypeError("feedback for a remote handler must be created with callers: 'many'");
+  }
+  return options;
+}
+
 /** Creates one feedback instance for a handler and adds its sentence to the instructions. */
 export function resolveFeedback(
-  options: FeedbackOptions | undefined,
+  options: FeedbackOptions | Feedback | undefined,
   toolNames: ReadonlyMap<string, string>,
   instructions: string | undefined,
 ): Pick<McpProjection, 'feedback' | 'instructions'> {
@@ -360,7 +380,7 @@ export function resolveFeedback(
   const names: readonly string[] = [...toolNames.values()];
   // The registry's names stay out of it: discovery may hide some of them from a caller. Each
   // connection passes the names it lists.
-  const feedback: Feedback = createFeedback(options);
+  const feedback: Feedback = isFeedback(options) ? options : createFeedback(options);
   for (const tool of feedback.tools) {
     if (names.includes(tool.name)) {
       throw new TypeError(`feedback adds ${tool.name}, and a capability already uses that name`);
@@ -737,13 +757,7 @@ export function createMcpHandlerWithAppRegistration(
     deadlineMs: config.deadlineMs,
     toolNames,
     ...validateServerIdentity(options.serverInfo, options.instructions),
-    ...resolveFeedback(
-      options.feedback === undefined
-        ? undefined
-        : { maxPerHour: REMOTE_FEEDBACK_PER_HOUR, ...options.feedback, callers: 'many' },
-      toolNames,
-      options.instructions,
-    ),
+    ...resolveFeedback(remoteFeedback(options.feedback), toolNames, options.instructions),
     ...(options.surfaceExposure === undefined ? {} : { surfaceExposure: options.surfaceExposure }),
     ...(options.onToolFailure === undefined ? {} : { onToolFailure: options.onToolFailure }),
   };

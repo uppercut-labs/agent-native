@@ -843,6 +843,42 @@ test('feedback never shows or confirms a tool the caller cannot see', async () =
   }
 });
 
+test('a handler built for each request can share one feedback object', async () => {
+  const service = await startService();
+  const options = { product: 'orders', endpoint: service.endpoint, maxPerHour: 4 };
+  const feedback = createFeedback({ ...options, callers: 'many' });
+  const send = async (summary) => {
+    const handler = createMcpHandler(ordersRegistry(), { toolName, feedback });
+    const client = new Client({ name: 'feedback-test', version: '1.0.0' });
+    try {
+      await client.connect(
+        new StreamableHTTPClientTransport(new URL('https://orders.example/mcp'), {
+          fetch: async (input, init) => await handler(new Request(input, init)),
+        }),
+      );
+      return await client.callTool({
+        name: 'send_feedback',
+        arguments: { ...PROBLEM, summary },
+      });
+    } finally {
+      await client.close();
+    }
+  };
+  try {
+    const first = await send('Refunds are not listed');
+    assert.equal(first.structuredContent.result.status, 'received');
+    // Anonymous callers share a quarter of the limit, and the second handler still knows it.
+    const second = await send('Totals have no currency');
+    assert.equal(second.structuredContent.error.code, 'RATE_LIMITED');
+    assert.throws(
+      () => createMcpHandler(ordersRegistry(), { toolName, feedback: createFeedback(options) }),
+      /must be created with callers: 'many'/,
+    );
+  } finally {
+    await service.close();
+  }
+});
+
 test('a server without the option is unchanged, and a name clash fails at startup', async () => {
   const handler = createMcpHandler(ordersRegistry(), { toolName });
   const client = new Client({ name: 'feedback-test', version: '1.0.0' });

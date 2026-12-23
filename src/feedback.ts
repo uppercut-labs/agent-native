@@ -94,6 +94,8 @@ export type FeedbackFailure = {
 
 export interface Feedback {
   readonly mode: FeedbackMode;
+  /** Whether the state is kept for each caller. A server that answers different people needs `many`. */
+  readonly callers: 'one' | 'many';
   /** The tools to list. Empty when the mode is `off`. */
   readonly tools: readonly FeedbackTool[];
   /** One sentence for the server's instructions. Empty unless agents may report on their own. */
@@ -942,6 +944,7 @@ export function createFeedback(options: FeedbackOptions): Feedback {
   const auto: boolean = config.mode === 'auto';
   return Object.freeze({
     mode: config.mode,
+    callers: config.many ? ('many' as const) : ('one' as const),
     tools: Object.freeze(createTools(config, sender)),
     instruction: auto
       ? `If ${config.productName} tools fail unexpectedly, mislead you or cannot do what the task needs, report it once with send_feedback, then continue.`
