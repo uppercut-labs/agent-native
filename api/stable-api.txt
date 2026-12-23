@@ -231,6 +231,20 @@ readonly canDiscover?: (definition: CapabilityDefinition<unknown, unknown>) => b
 };
 export declare function runCapabilityCli(argv: readonly string[], options: CapabilityCliOptions, streams: CliStreams): Promise<number>;
 
+## dist/core/capability-error.d.ts
+import { type JsonValue } from './schema.js';
+export type CapabilityErrorDetails = Readonly<Record<string, JsonValue>>;
+export type CapabilityErrorOptions = {
+readonly code: string;
+readonly message: string;
+readonly details?: CapabilityErrorDetails;
+};
+export declare class CapabilityError extends Error {
+readonly code: string;
+readonly details: CapabilityErrorDetails;
+constructor(options: CapabilityErrorOptions);
+}
+
 ## dist/core/composition.d.ts
 import { type CapabilityDefinition, type CapabilityIdentity } from './contracts.js';
 export type CapabilityPackIdentity = {
@@ -381,6 +395,7 @@ readonly cli?: CapabilityCliSurface;
 };
 export type CapabilityDefinition<Input, Output> = {
 readonly identity: CapabilityIdentity;
+readonly title?: string;
 readonly description: string;
 readonly input: SchemaPort<Input>;
 readonly output: SchemaPort<Output>;
@@ -390,6 +405,7 @@ readonly surfaces?: CapabilitySurfaceOverrides;
 };
 export type CapabilityDefinitionOptions<Input, Output> = {
 readonly identity: CapabilityIdentity;
+readonly title?: string;
 readonly description: string;
 readonly input: SchemaPort<Input>;
 readonly output: SchemaPort<Output>;
@@ -423,6 +439,7 @@ export declare function createDiagnosticObservation(options: DiagnosticObservati
 
 ## dist/core/executor.d.ts
 import type { CapabilityAccessRule, CapabilityIdentity, CapabilityRisk } from './contracts.js';
+import { CapabilityError } from './capability-error.js';
 import type { CapabilityRegistry, ExecutionSignal, RuntimeTarget } from './registry.js';
 import { type DiagnosticObservation } from './diagnostics.js';
 export type ExecutionCallerIdentity = {
@@ -463,6 +480,7 @@ export type ExecutionFailure = {
 readonly kind: 'failure';
 readonly reason: ExecutionFailureKind;
 readonly observation: DiagnosticObservation;
+readonly error?: CapabilityError;
 };
 export type ExecutionSuccess = {
 readonly kind: 'success';
@@ -1059,6 +1077,8 @@ export type { CapabilityAlias, CapabilityAliasPolicy, CapabilityComposition, Cap
 export { CapabilityCompositionError, CapabilityMigrationError, assertCompatibleCapabilityReplacement, capabilitySurfaceNames, compareCapabilityDefinitions, composeCapabilityPacks, createCapabilitySurfaceMap, defineCapabilityLifecyclePolicy, defineCapabilityMigration, defineCapabilityPack, validateCapabilityPackMigration, } from './core/composition.js';
 export type { CapabilityAccessRule, CapabilityDefinition, CapabilityDefinitionOptions, CapabilityHttpSurface, CapabilityIdentity, CapabilityRisk, CapabilityCliSurface, CapabilitySurfaceOverrides, } from './core/contracts.js';
 export { CapabilityDefinitionError, canonicalCapabilityId, defineCapability, isValidCapabilityIdentity, } from './core/contracts.js';
+export type { CapabilityErrorDetails, CapabilityErrorOptions } from './core/capability-error.js';
+export { CapabilityError } from './core/capability-error.js';
 export type { DiagnosticObservation, DiagnosticObservationOptions, DiagnosticStatus, } from './core/diagnostics.js';
 export { createDiagnosticObservation, DIAGNOSTIC_OBSERVATION_JSON_SCHEMA, } from './core/diagnostics.js';
 export type { AuthorizationPort, AuthorizationRequest, ExecuteCapabilityRequest, ExecutionCaller, ExecutionCallerIdentity, ExecutionFailure, ExecutionFailureKind, ExecutionResult, ExecutionSuccess, } from './core/executor.js';
@@ -1153,7 +1173,7 @@ export declare function validateMcpAppResources(registry: CapabilityRegistry, re
 export declare function createMcpAppsHandler(registry: CapabilityRegistry, options: McpAppsOptions): (request: Request) => Promise<Response>;
 
 ## dist/mcp-core.d.ts
-import { type AuthInfo, type CallToolResult, McpServer, type OAuthTokenVerifier, type StandardSchemaWithJSON, type ToolAnnotations } from '@modelcontextprotocol/server';
+import { type AuthInfo, type CallToolResult, McpServer, type OAuthTokenVerifier, type ServerContext, type StandardSchemaWithJSON, type ToolAnnotations } from '@modelcontextprotocol/server';
 import { type GrantAuthorizationOptions, type TrustedPrincipal } from './auth.js';
 import { type CapabilityDefinition } from './core/contracts.js';
 import type { DiagnosticObservation } from './core/diagnostics.js';
@@ -1166,6 +1186,7 @@ export type McpToolFailure = {
 readonly capabilityId: string;
 readonly toolName: string;
 readonly reason: McpToolFailureReason;
+readonly errorCode?: string;
 readonly observation?: DiagnosticObservation;
 };
 export type McpExecutionContext = {
@@ -1174,6 +1195,7 @@ readonly authorization: AuthorizationPort;
 };
 export type McpServerInfo = {
 readonly name: string;
+readonly title?: string;
 readonly version: string;
 };
 export type McpAdapterOptions = {
@@ -1205,14 +1227,16 @@ readonly uri: string;
 readonly name: string;
 readonly html: string;
 };
+export type McpToolHandler = (input: unknown, context: ServerContext) => Promise<CallToolResult>;
 export interface McpAppRegistration {
 readonly resources: readonly McpAppResourceDefinition[];
 readonly registerTool: (server: McpServer, name: string, config: {
+readonly title?: string;
 readonly description: string;
 readonly inputSchema: ReturnType<typeof sdkSchema>;
 readonly outputSchema: ReturnType<typeof sdkSchema>;
 readonly annotations: ToolAnnotations;
-}, handler: (input: unknown) => Promise<CallToolResult>, resourceUri: string) => void;
+}, handler: McpToolHandler, resourceUri: string) => void;
 readonly registerResources: (server: McpServer, resources: readonly McpAppResourceDefinition[]) => void;
 }
 export type McpProjection = {
@@ -1252,6 +1276,7 @@ export type McpStdioOptions = {
 readonly resolveExecutionContext: () => McpExecutionContext | Promise<McpExecutionContext>;
 readonly surfaceExposure?: CapabilitySurfaceExposure;
 readonly canDiscover?: (definition: CapabilityDefinition<unknown, unknown>) => boolean | Promise<boolean>;
+readonly discoverProtected?: (definition: CapabilityDefinition<unknown, unknown>) => boolean | Promise<boolean>;
 readonly deadlineMs?: number;
 readonly maxMessageBytes?: number;
 readonly toolName?: (definition: CapabilityDefinition<unknown, unknown>) => string;

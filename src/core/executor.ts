@@ -6,6 +6,7 @@ import type {
 } from './contracts.js';
 import { canonicalCapabilityId, isValidCapabilityIdentity } from './contracts.js';
 import { invokeBindingHandler } from './binding-internal.js';
+import { CapabilityError } from './capability-error.js';
 import type {
   CapabilityBinding,
   CapabilityRegistry,
@@ -69,6 +70,8 @@ export type ExecutionFailure = {
   readonly kind: 'failure';
   readonly reason: ExecutionFailureKind;
   readonly observation: DiagnosticObservation;
+  /** Set with `handler-failed` when the binding threw a `CapabilityError`. */
+  readonly error?: CapabilityError;
 };
 
 export type ExecutionSuccess = {
@@ -80,7 +83,11 @@ export type ExecutionSuccess = {
 
 export type ExecutionResult = ExecutionSuccess | ExecutionFailure;
 
-function failure(reason: ExecutionFailureKind, suffix: string): ExecutionFailure {
+function failure(
+  reason: ExecutionFailureKind,
+  suffix: string,
+  error?: CapabilityError,
+): ExecutionFailure {
   return Object.freeze({
     kind: 'failure',
     reason,
@@ -88,6 +95,7 @@ function failure(reason: ExecutionFailureKind, suffix: string): ExecutionFailure
       checkId: `UAN-002.${suffix}`,
       status: 'failed',
     }),
+    ...(error === undefined ? {} : { error }),
   });
 }
 
@@ -176,8 +184,12 @@ export async function executeCapability(
       caller: request.caller,
       ...(request.signal === undefined ? {} : { signal: request.signal }),
     });
-  } catch {
-    return failure('handler-failed', 'handler-failed');
+  } catch (error) {
+    return failure(
+      'handler-failed',
+      'handler-failed',
+      error instanceof CapabilityError ? error : undefined,
+    );
   }
   if (isAborted(request.signal)) {
     return failure('deadline-exceeded', 'deadline-exceeded');

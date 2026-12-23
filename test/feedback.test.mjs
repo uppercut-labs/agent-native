@@ -15,7 +15,12 @@ import * as z from 'zod';
 import { fromZod } from '../dist/adapters/zod.js';
 import { createFeedback, redactFeedbackText } from '../dist/feedback.js';
 import { registerFeedback } from '../dist/feedback-mcp.js';
-import { bindCapability, createCapabilityRegistry, defineCapability } from '../dist/index.js';
+import {
+  bindCapability,
+  CapabilityError,
+  createCapabilityRegistry,
+  defineCapability,
+} from '../dist/index.js';
 import { createMcpHandler } from '../dist/mcp.js';
 import { serveMcpStdio } from '../dist/mcp-stdio.js';
 
@@ -87,6 +92,13 @@ function ordersRegistry() {
         targets: ['server'],
         execute: async ({ id }) => {
           if (id === 'broken') throw new Error('PRIVATE_ERROR_SENTINEL');
+          if (id === 'refused') {
+            throw new CapabilityError({
+              code: 'FORBIDDEN',
+              message: 'Ask Quillfeather for access.',
+              details: { owner: 'Marrowick-55120' },
+            });
+          }
           return { id };
         },
       }),
@@ -530,6 +542,45 @@ function shared(service, options = {}) {
     ...options,
   });
 }
+
+test('a declared error is no reason to report, and its private details stay out of reports', async () => {
+  const service = await startService();
+  const pending = [];
+  const handler = createMcpHandler(ordersRegistry(), {
+    toolName,
+    feedback: {
+      product: 'orders',
+      endpoint: service.endpoint,
+      automatic: true,
+      waitUntil: (work) => pending.push(work),
+    },
+  });
+  const client = new Client({ name: 'feedback-test', version: '1.0.0' });
+  try {
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL('https://orders.example/mcp'), {
+        fetch: async (input, init) => await handler(new Request(input, init)),
+      }),
+    );
+    const refused = await client.callTool({ name: 'find_order', arguments: { id: 'refused' } });
+    assert.equal(refused.content.length, 1);
+    assert.equal(refused.structuredContent.error.code, 'FORBIDDEN');
+    await Promise.all(pending);
+    assert.equal(service.requests.length, 0);
+
+    await client.callTool({
+      name: 'send_feedback',
+      arguments: { ...PROBLEM, details: 'FORBIDDEN: ask Quillfeather, owner Marrowick-55120.' },
+    });
+    assert.equal(
+      service.requests.at(-1).body.details,
+      'FORBIDDEN: ask [redacted], owner [redacted].',
+    );
+  } finally {
+    await client.close();
+    await service.close();
+  }
+});
 
 test('what one caller looked up never shows in the result of another', async () => {
   const service = await startService();

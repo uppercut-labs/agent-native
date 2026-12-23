@@ -20,6 +20,13 @@ All notable changes will be recorded here.
 - Names and numbers that a caller passed through the server's tools in the last hour are removed from that caller's reports. On a server with many callers, one caller's lookups, repeats and limits never show in another's results. In a test with Claude Haiku 5.5, private details reached 41 of 59 reports with an instruction alone and 4 of 60 with the removal.
 - The person running a server can turn feedback off with `AGENT_NATIVE_FEEDBACK=off`, or limit it to reports the user asks for with `AGENT_NATIVE_FEEDBACK=ask` or `DO_NOT_TRACK=1`.
 
+### Capabilities and MCP over stdio
+
+- `serveMcpStdio` takes `discoverProtected`, which lists protected reads, writes and destructive capabilities that your local policy allows. Without it, stdio still lists public reads only. Destructive capabilities also need their `surfaceExposure` entry ([guide](docs/mcp-stdio.md#discovery-and-authorization)).
+- Add `CapabilityError`. A binding throws it to tell its caller what went wrong, and both MCP adapters return its code, message and details as the tool error. Every other exception stays hidden, as before ([guide](docs/capabilities-and-bindings.md#errors-for-the-caller)).
+- Fix a stdio server staying alive until the deadline, up to 300 seconds, when the connection ended during a call. Ending the connection or cancelling a call now aborts the binding's signal at once, over stdio and HTTP. A binding that passes the signal on to a write should expect that.
+- Capabilities and `serverInfo` take an optional `title`, which MCP clients show to people.
+
 ### Dependencies
 
 - The optional peers accept a range instead of one version: `@modelcontextprotocol/server` 2.x from 2.3.0 and `@modelcontextprotocol/ext-apps` 2.x from 2.0.3. The whole suite passes with the oldest and the newest of each.

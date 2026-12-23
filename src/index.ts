@@ -58,6 +58,8 @@ export {
   defineCapability,
   isValidCapabilityIdentity,
 } from './core/contracts.js';
+export type { CapabilityErrorDetails, CapabilityErrorOptions } from './core/capability-error.js';
+export { CapabilityError } from './core/capability-error.js';
 export type {
   DiagnosticObservation,
   DiagnosticObservationOptions,

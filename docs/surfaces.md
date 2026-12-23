@@ -11,7 +11,7 @@ All adapters project the same capability definitions and invoke the shared execu
 | CLI | /cli | Node.js | Local/server bindings filtered per invocation and caller |
 | HTTP/OpenAPI | /http | Web-standard server runtime | Bound public-read projection; request body and deadline bounds |
 | MCP Streamable HTTP | /mcp | MCP server runtime | Official server SDK; request discovery plus per-call authorization |
-| MCP stdio | /mcp/stdio | Node process started by the MCP client | Official server SDK; public-read discovery per connection plus per-call authorization |
+| MCP stdio | /mcp/stdio | Node process started by the MCP client | Official server SDK; public reads plus what `discoverProtected` allows, decided per connection, and per-call authorization |
 | Feedback tools | /feedback, /feedback/mcp, and the `feedback` option of the MCP adapters | Any MCP server | Not a capability; sends reports to an address you choose |
 | MCP Apps | /mcp-apps | MCP server plus optional ext-apps peer | Existing MCP call with a declared UI resource; view calls through host |
 
