@@ -532,6 +532,7 @@ export declare function createCapabilityRegistry(definitions: readonly Capabilit
 export interface SchemaPort<Value> {
 parse(input: unknown): Value;
 toJSONSchema(): Readonly<Record<string, unknown>>;
+forInput?(): SchemaPort<Value>;
 }
 export type JsonValue = null | string | number | boolean | readonly JsonValue[] | {
 readonly [key: string]: JsonValue;

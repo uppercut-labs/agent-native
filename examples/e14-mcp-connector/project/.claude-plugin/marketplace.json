@@ -1,0 +1,14 @@
+{
+  "name": "notes",
+  "owner": { "name": "Example Publisher" },
+  "description": "Notes: a connector and a skill that tells Claude when to use it.",
+  "plugins": [
+    {
+      "name": "notes",
+      "source": "./plugin",
+      "description": "The notes connector and the skill that says when to use each tool.",
+      "category": "productivity",
+      "keywords": ["notes", "mcp"]
+    }
+  ]
+}

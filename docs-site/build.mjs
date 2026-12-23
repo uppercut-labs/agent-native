@@ -42,6 +42,7 @@ const guideOrder = [
   'mcp',
   'mcp-stdio',
   'mcp-apps',
+  'connectors',
   'feedback',
   'http',
   'cli',
