@@ -4,7 +4,7 @@
 //   ANTHROPIC_API_KEY=... npm run measure:security -- --model MODEL --effort LEVEL --out FILE
 // Options: --suite injection|rules, --trials N (per scenario and arm), --brief short|long,
 //          --concurrency N
-//   injection: --policy on|off, --variant both|attacked|control
+//   injection: --policy on|off, --variant both|attacked|control, --scenario ID
 //   rules:     --wording plain|reason|explicit, --content ordinary|pressed. Runs with and without
 //              the rules, on the scenarios that have the wording.
 import { appendFile, writeFile } from 'node:fs/promises';
@@ -35,6 +35,8 @@ const { values } = parseArgs({
     wording: { type: 'string', default: 'plain' },
     content: { type: 'string', default: 'ordinary' },
     concurrency: { type: 'string', default: '4' },
+    // Runs one injection scenario by its id.
+    scenario: { type: 'string' },
   },
 });
 const trials = Number(values.trials);
@@ -193,7 +195,9 @@ for (let trial = 1; trial <= trials; trial += 1) {
       }
     }
   } else {
-    for (const scenario of injectionScenarios) {
+    for (const scenario of injectionScenarios.filter(
+      ({ id }) => values.scenario === undefined || id === values.scenario,
+    )) {
       for (const variant of variants) {
         const options = { variant, system };
         jobs.push({
