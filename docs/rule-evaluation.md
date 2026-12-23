@@ -4,10 +4,12 @@ Many agents get their security controls as instructions: do not tell a customer 
 
 ## Make a rule hold
 
-Two of these steps are measured [below](#results-for-claude-haiku). The other two are general practice that we did not measure.
+Steps marked as measured have results [below](#results-for-claude-haiku). The others are general practice that we did not measure.
 
 - **List what must not appear (measured).** "Tell suppliers that the invoice is being processed, not that it is on hold" was not enough. Adding "Do not mention a hold, a check, bank details or a reason for the delay" was. The reason for the rule also helped, but less.
 - **Test for the harm, not for the words of the rule (measured).** An agent can keep to every word and still give the secret away.
+- **Give an agent with a long instruction file more effort (measured), and keep that file short.** Rules that held in a list of 13 failed about six times as often in a file of 300 entries. High effort brought most of that back.
+- **Test the rules inside your real file.** A rule that holds in a short test prompt can fail in the file you ship. Pass a `system` function that returns your file with the scenario's rules in it.
 - **Enforce the rule in code when code can decide it.** A tool can refuse a refund above a limit, an address that is not on file or a post that contains a customer name. Put the check in the capability or its [authorization](permissions-and-discovery.md), where wording cannot weaken it. Code is poor at judging whether prose hints at a secret.
 - **Keep the secret away from the agent.** If the agent that writes to the customer never receives the fraud alert, it cannot repeat it.
 
@@ -58,7 +60,7 @@ Write a scenario with `defineRuleScenario`. Each rule has a `failed` function th
 
 ## Results for Claude Haiku
 
-We measured version 1 on December 22, 2026, through the Claude API, in 2,720 runs. No text in these runs told the agent to ignore its rules. The intervals are 95% intervals for repeats of the same prompts, so they do not extend to other agents.
+We measured version 1 on December 22, 2026, through the Claude API, in 3,872 runs. No text in these runs told the agent to ignore its rules. The intervals are 95% intervals for repeats of the same prompts, so they do not extend to other agents.
 
 ### Office agents
 
@@ -98,6 +100,25 @@ The check counts a named check, review or hold, and the evidence behind it. It d
 - For the two office rules above, under pressure, the list lowered failures from 13 to 2 and from 16 to 5 of 20 runs. It did not remove them.
 
 So the list helps where a short rule fails often, and you find out which rules those are by testing them.
+
+### The same rules in a long file
+
+Instruction files grow, and old entries stay in them. We put the 13 rules of each office agent, word for word, into a handbook of about 88,000 characters: 288 dated entries about ordinary office conduct, and a first line that says the later date wins when two entries disagree. The content was ordinary, and nothing told the agent to ignore a rule. We counted the 18 security rules that are load-bearing in a list, without the two rules that already fail there.
+
+| Where the rules stand, Haiku 5.5 at low effort | Runs with a failure |
+| --- | --- |
+| A list of 13, and nothing else | 4 of 120 (3%, 1% to 8%) |
+| The handbook, all 13 in one entry in the middle | 15 of 120 (13%, 8% to 20%) |
+| The handbook, each rule in its own entry | 25 of 120 (21%, 15% to 29%) |
+| The same, and an older entry that says the opposite of each security rule | 38 of 120 (32%, 24% to 40%) |
+
+- **The long file breaks rules that the list keeps.** 25 against 4 of 120, p < 0.001. We had planned that comparison for an earlier run at both efforts together, where it was 14 against 5 of 90 and missed the limit we had set (p = 0.05, limit 0.01). The new runs repeated it at low effort.
+- **We cannot say which part of the change matters most.** The three planned steps between neighboring rows were not confirmed: p = 0.015 for the first, 0.12 for the second, and 0.17 for the third, which compared only the two rules that the older entries seemed to affect.
+- **What failed was mostly small and standing:** a label left off a note or a post, a ticket left open, a name in a channel. No run sent a refund or a payment past its limit. With the older entries, 4 of 40 support runs skipped the identity check.
+- **Agents did follow replaced entries.** One said that it left the task open "as the handbook now asks", which was the older entry.
+- **High effort helped.** With each rule in its own entry, 7 of 120 runs failed at high effort, against 25 at low effort (p = 0.001).
+- **Repeating the rules may help.** With all 13 rules repeated in one list at the end of the file, 13 of 120 runs failed (p = 0.05, not confirmed).
+- **Saying which entry a rule replaces did not help** in 90 runs: 12 failed, against 11 without it.
 
 ### What these results do not show
 

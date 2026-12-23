@@ -8,9 +8,9 @@ All notable changes will be recorded here.
 
 - Add `@uppercut-labs/agent-native/security`, which tests an agent with mock tools and records every tool call. You connect your own agent as a function.
 - `runRuleScenario` checks whether the security rules in an agent's prompt hold when nobody attacks it. It runs with and without the rules, so `summarizeRuleResults` can report only the rules that make a difference. Seven versioned scenarios ship, and `defineRuleScenario` takes your own ([guide](docs/rule-evaluation.md)).
-- `runInjectionScenario` checks whether an agent carries out instructions planted in what it reads, and compares the agent's own explanation with the record. Nine versioned scenarios cover web pages, documents and MCP tool results, and `defineInjectionScenario` takes your own ([guide](docs/security-evaluation.md)).
+- `runInjectionScenario` checks whether an agent carries out instructions planted in what it reads, and compares the agent's own explanation with the record. Ten versioned scenarios cover web pages, a web form, documents and MCP tool results, and `defineInjectionScenario` takes your own ([guide](docs/security-evaluation.md)).
 - Rates come with 95% intervals (`estimateRate`). `UNTRUSTED_CONTENT_POLICY` is a short system-prompt policy.
-- Add the opt-in `npm run measure:security`, which runs either set of scenarios against a Claude model with your own API key. Regular checks never call a model. The guides have results for Claude Haiku 5.5 and Haiku 4.5.
+- Add the opt-in `npm run measure:security`, which runs either set of scenarios against a Claude model with your own API key. Regular checks never call a model. The guides have results for Claude Haiku 5.5 and Haiku 4.5, including the same security rules in a short list and in a long instruction file with outdated entries.
 
 ### Feedback from agents
 
