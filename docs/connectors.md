@@ -41,7 +41,7 @@ export const sharedOptions = {
 Agent Native checks tokens and grants. You supply the authorization server, or use a provider that supports what the clients need:
 
 - A 401 with `WWW-Authenticate` for a request without a token, which `bearerAuth` sends. Claude does not start sign-in from a 200 response.
-- Protected resource metadata at `/.well-known/oauth-protected-resource`, naming the authorization server and your scopes. E14 serves it.
+- Protected resource metadata at `/.well-known/oauth-protected-resource/mcp`, where the ending is your server's path, naming the authorization server and your scopes. E14 serves it.
 - Authorization code with PKCE (S256), and tokens bound to your `/mcp` address through the `resource` parameter.
 - A way for clients to register themselves. Support both Client ID Metadata Documents and Dynamic Client Registration: the 2026-07-28 specification prefers the first, and clients still fall back to the second.
 - [`signInPrompts`](mcp.md#sign-in-prompts-from-a-tool-call), so that ChatGPT can ask for access when a tool needs it.

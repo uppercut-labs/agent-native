@@ -1,4 +1,4 @@
-import { cloneJsonValue, type SchemaPort } from './schema.js';
+import { cloneJsonValue, inputPortFor, type SchemaPort } from './schema.js';
 import { createDiagnosticObservation, type DiagnosticObservation } from './diagnostics.js';
 
 export type CapabilityIdentity = {
@@ -382,7 +382,7 @@ export function defineCapability<Input, Output>(
     identity,
     ...(options.title === undefined ? {} : { title: options.title.trim() }),
     description: options.description.trim(),
-    input: options.input.forInput?.() ?? options.input,
+    input: inputPortFor(options.input),
     output: options.output,
     risk: options.risk,
     access,

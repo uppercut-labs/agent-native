@@ -739,7 +739,10 @@ test('ending the connection or cancelling a call aborts the binding at once', as
     await aborted;
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(timers(), before, 'the deadline timer is gone');
-    assert.deepEqual(failures, []);
+    assert.deepEqual(
+      failures.map(({ toolName, reason }) => [toolName, reason]),
+      [['hang', 'cancelled']],
+    );
     assert.equal(text, '');
     await server.close();
   }

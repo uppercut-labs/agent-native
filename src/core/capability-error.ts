@@ -7,8 +7,8 @@ export type CapabilityErrorDetails = Readonly<Record<string, JsonValue>>;
 export type CapabilityErrorOptions = {
   readonly code: string;
   readonly message: string;
-  /** Extra JSON fields for the caller, such as a status or a request ID. */
-  readonly details?: CapabilityErrorDetails;
+  /** Extra JSON fields for the caller, such as a status or a request ID. Undefined ones are dropped. */
+  readonly details?: Readonly<Record<string, JsonValue | undefined>>;
 };
 
 /**
@@ -28,7 +28,7 @@ export class CapabilityError extends Error {
     if (typeof options.message !== 'string' || options.message.trim() === '') {
       throw new TypeError('message must be a non-empty string');
     }
-    const details: CapabilityErrorDetails = options.details ?? {};
+    const details: Readonly<Record<string, JsonValue | undefined>> = options.details ?? {};
     if (typeof details !== 'object' || details === null || Array.isArray(details)) {
       throw new TypeError('details must be an object');
     }
@@ -38,6 +38,9 @@ export class CapabilityError extends Error {
     super(options.message);
     this.name = 'CapabilityError';
     this.code = options.code;
-    this.details = cloneJsonValue(details, 'details') as CapabilityErrorDetails;
+    const defined: [string, JsonValue | undefined][] = Object.entries(details).filter(
+      ([, value]: [string, JsonValue | undefined]): boolean => value !== undefined,
+    );
+    this.details = cloneJsonValue(Object.fromEntries(defined), 'details') as CapabilityErrorDetails;
   }
 }

@@ -24,8 +24,8 @@ All notable changes will be recorded here.
 
 - `serveMcpStdio` takes `discoverProtected`, which lists protected reads, writes and destructive capabilities that your local policy allows. Without it, stdio still lists public reads only. Destructive capabilities also need their `surfaceExposure` entry ([guide](docs/mcp-stdio.md#discovery-and-authorization)).
 - Add `CapabilityError`. A binding throws it to tell its caller what went wrong, and both MCP adapters return its code, message and details as the tool error. Every other exception stays hidden, as before ([guide](docs/capabilities-and-bindings.md#errors-for-the-caller)).
-- Fix a stdio server staying alive until the deadline, up to 300 seconds, when the connection ended during a call. Ending the connection or cancelling a call now aborts the binding's signal at once, over stdio and HTTP. A binding that passes the signal on to a write should expect that.
-- Fix fields with a Zod `.default()` being required in a capability's input schema, so clients refused calls that left them out. Output schemas are unchanged.
+- Fix a stdio server staying alive until the deadline, up to 300 seconds, when the connection ended during a call. Ending the connection or cancelling a call now aborts the binding's signal at once, and `onToolFailure` receives the new reason `cancelled`. Over HTTP, a client on a 2025 protocol version can only cancel by closing the connection. A binding that passes the signal on to a write should expect it to stop early.
+- Fix object fields with a Zod `.default()` being required in a capability's input schema, so clients refused calls that left them out. Output schemas are unchanged.
 - Capabilities and `serverInfo` take an optional `title`, which MCP clients show to people.
 
 ### Sign-in prompts

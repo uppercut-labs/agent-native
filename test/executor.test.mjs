@@ -425,6 +425,8 @@ test('a CapabilityError passes its fields to the caller, and any other exception
 test('CapabilityError and titles refuse values a client could misread', () => {
   const valid = { code: 'NOT_FOUND', message: 'No album.' };
   assert.deepEqual({ ...new CapabilityError(valid).details }, {});
+  const partial = new CapabilityError({ ...valid, details: { status: 404, id: undefined } });
+  assert.deepEqual({ ...partial.details }, { status: 404 });
   for (const options of [
     { ...valid, code: '' },
     { ...valid, code: 'not found' },

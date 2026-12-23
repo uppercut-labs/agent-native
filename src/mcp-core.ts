@@ -70,6 +70,7 @@ const REMOTE_FEEDBACK_PER_HOUR: number = 60;
  */
 export type McpToolFailureReason =
   | ExecutionFailureKind
+  | 'cancelled'
   | 'context-unavailable'
   | 'not-exposed'
   | 'result-not-serializable'
@@ -707,7 +708,7 @@ export async function buildMcpServer(
       context: ServerContext,
     ): Promise<ToolErrorResult | ToolSuccessResult> => {
       // Aborted when the client cancels the call or the connection ends. Nobody reads the result
-      // then, so whatever the binding does next is not a failure to report.
+      // then, so the operator hears of the cancellation, and of nothing the binding does next.
       const requestSignal: AbortSignal = context.mcpReq.signal;
       const fail = (...args: Parameters<typeof failed>): ToolErrorResult =>
         requestSignal.aborted ? args[1] : failed(...args);
@@ -727,6 +728,7 @@ export async function buildMcpServer(
       const cancel = (): void => {
         clearTimeout(timer);
         controller.abort();
+        reportFailure(projection, { capabilityId, toolName: name, reason: 'cancelled' });
       };
       if (requestSignal.aborted) cancel();
       else requestSignal.addEventListener('abort', cancel, { once: true });

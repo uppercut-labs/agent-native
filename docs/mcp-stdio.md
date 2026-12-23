@@ -63,9 +63,9 @@ const registry = createCapabilityRegistry(
         const response = await session.post('/operations', input);
         if (response.ok) return response.value;
         throw new CapabilityError({
-          code: response.error.code,
-          message: response.error.message,
-          details: { request_id: response.error.requestId },
+          code: 'SERVICE_REFUSED',
+          message: `The service refused: ${response.error.message}`,
+          details: { status: response.status, request_id: response.error.requestId },
         });
       },
     }),
@@ -101,7 +101,7 @@ A call past its deadline gets the same tool error as over HTTP, and its binding 
 
 `onError` receives out-of-band transport and protocol errors; they are never written to stdout, and they are ignored when no hook is set. `onToolFailure` works as it does for HTTP. Bindings must not write to stdout themselves: any stray byte there corrupts the protocol stream. Log to stderr instead.
 
-`closed` settles when the connection ends, because stdin reached end of file, stdout failed, or `close()` was called. Requests still in flight then are not answered: their bindings receive an aborted signal, and their deadline timers no longer keep the process running. The same happens to one call when the client cancels it. When the server owns the process's stdin (no `input` option), it releases stdin once the connection ends, so the process can exit. Pass `input` and `output` streams to serve another stream pair, such as a test harness.
+`closed` settles when the connection ends, because stdin reached end of file, stdout failed, or `close()` was called. Requests still in flight then are not answered: their bindings receive an aborted signal, and their deadline timers no longer keep the process running. The same happens to one call when the client cancels it. `onToolFailure` receives `cancelled` for each. When the server owns the process's stdin (no `input` option), it releases stdin once the connection ends, so the process can exit. Pass `input` and `output` streams to serve another stream pair, such as a test harness.
 
 ## Migrate from a stdio-to-HTTP bridge
 
