@@ -101,3 +101,51 @@ test('an input field with a default may be left out, and an output field may not
   });
   assert.equal(optional.input.toJSONSchema().required, undefined);
 });
+
+test('a port that wraps fromZod keeps its own parse and schema', async () => {
+  const schema = fromZod(z.object({ path: z.string() }));
+  const guarded = {
+    ...schema,
+    parse(value) {
+      const parsed = schema.parse(value);
+      if (parsed.path.includes('..')) throw new Error('blocked');
+      return parsed;
+    },
+    toJSONSchema: () => ({ ...schema.toJSONSchema(), title: 'Guarded' }),
+  };
+  const { input } = defineCapability({
+    identity: { namespace: 'example', name: 'read', majorVersion: 1 },
+    description: 'Read.',
+    input: guarded,
+    output: schema,
+    risk: 'read',
+    access: { kind: 'public' },
+  });
+  assert.throws(() => input.parse({ path: '../secret' }), /blocked/);
+  assert.equal(input.toJSONSchema().title, 'Guarded');
+});
+
+test('an input field stays required when leaving it out would fail', () => {
+  const { input } = defineCapability({
+    identity: { namespace: 'example', name: 'odd', majorVersion: 1 },
+    description: 'Odd fields.',
+    input: fromZod(
+      z.object({
+        piped: z.string().optional().pipe(z.string()),
+        refused: z
+          .string()
+          .default('')
+          .refine((value) => value !== ''),
+        checkedLater: z
+          .string()
+          .default('a')
+          .refine(async () => true),
+        kept: z.string().default('a'),
+      }),
+    ),
+    output: fromZod(z.object({})),
+    risk: 'read',
+    access: { kind: 'public' },
+  });
+  assert.deepEqual([...input.toJSONSchema().required], ['piped', 'refused', 'checkedLater']);
+});

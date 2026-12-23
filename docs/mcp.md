@@ -57,7 +57,10 @@ handler exceptions and output values.
 The default request body limit is 32 KiB and can be configured from 1 byte through 1 MiB with
 maxRequestBytes. Tool execution defaults to a 10-second deadline, configurable up to 300 seconds.
 A timed-out call receives an MCP tool error and its binding receives an aborted signal; bindings
-must observe that signal to stop their work. For a write or destructive capability, the error says
+must observe that signal to stop their work. The signal also aborts when the connection closes or a
+2026-07-28 client cancels the call. Then no result is sent, `onToolFailure` receives `cancelled`, and
+a write may still have completed. A 2025 client's cancel message has no effect over HTTP, because it
+arrives as a separate request. For a write or destructive capability, the error says
 that the write may have completed. The adapter does not retry; callers must check state before any
 retry unless the application defines an idempotency contract. Host code remains responsible for
 identity-provider configuration, transport security, grant persistence and rate limiting.
@@ -149,7 +152,7 @@ Every binding receives the caller the executor authorized as `context.caller`. F
 
 ## Operator failure hook
 
-Tool errors returned to the client are deliberately generic, except [errors a binding declares](capabilities-and-bindings.md#errors-for-the-caller). To see why a call failed, pass `onToolFailure`. It receives the capability ID, the tool name, a reason (an executor failure kind, or `context-unavailable`, `not-exposed`, `result-not-serializable` or `adapter-error`) and the executor's `DiagnosticObservation`. For a declared error it also receives the code as `errorCode`. It never receives input, output, credentials or exception text. Errors thrown by the hook are ignored. To log a binding exception, catch it inside the binding.
+Tool errors returned to the client are deliberately generic, except [errors a binding declares](capabilities-and-bindings.md#errors-for-the-caller). To see why a call failed, pass `onToolFailure`. It receives the capability ID, the tool name, a reason (an executor failure kind, or `context-unavailable`, `cancelled`, `not-exposed`, `result-not-serializable` or `adapter-error`) and the executor's `DiagnosticObservation`. For a declared error it also receives the code as `errorCode`. It never receives input, output, credentials or exception text. Errors thrown by the hook are ignored. To log a binding exception, catch it inside the binding.
 
 The [E11 executor and operator recipe](https://github.com/uppercut-labs/agent-native/blob/main/examples/e11-diagnostics-fault-lab/project/src/executor-selection.mjs)
 runs with `npm run example:e11`; repeat it with `npm run selection` in the exported project.

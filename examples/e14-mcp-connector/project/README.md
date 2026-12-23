@@ -3,7 +3,7 @@
 A complete connector for a small notes product: one capability registry served as a local MCP server and as a hosted one, a launcher, and a plugin for Claude, Codex and ChatGPT. Install with `npm ci`, then run `npm test` and `npm start`.
 
 - `npm start` saves and lists a note over stdio through the launcher, then over HTTP.
-- `NOTES_USER=ana npm run start:stdio` starts the local server, the way an MCP client does.
+- `node src/stdio.mjs` is the local server. An MCP client starts it, with `NOTES_USER` in its environment or through the launcher.
 - `npm run start:http` serves `http://127.0.0.1:8787/mcp`. Send `Authorization: Bearer ana-token`.
 
 | File | What it holds |

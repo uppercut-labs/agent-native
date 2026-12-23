@@ -237,7 +237,7 @@ export type CapabilityErrorDetails = Readonly<Record<string, JsonValue>>;
 export type CapabilityErrorOptions = {
 readonly code: string;
 readonly message: string;
-readonly details?: CapabilityErrorDetails;
+readonly details?: Readonly<Record<string, JsonValue | undefined>>;
 };
 export declare class CapabilityError extends Error {
 readonly code: string;
@@ -532,8 +532,9 @@ export declare function createCapabilityRegistry(definitions: readonly Capabilit
 export interface SchemaPort<Value> {
 parse(input: unknown): Value;
 toJSONSchema(): Readonly<Record<string, unknown>>;
-forInput?(): SchemaPort<Value>;
 }
+export declare function setInputPort<Value>(port: SchemaPort<Value>, inputPort: SchemaPort<Value>): void;
+export declare function inputPortFor<Value>(port: SchemaPort<Value>): SchemaPort<Value>;
 export type JsonValue = null | string | number | boolean | readonly JsonValue[] | {
 readonly [key: string]: JsonValue;
 };
@@ -1183,7 +1184,7 @@ import type { CapabilityBinding, CapabilityRegistry } from './core/registry.js';
 import { type CapabilitySurfaceExposure } from './discovery.js';
 import { type Feedback, type FeedbackOptions } from './feedback.js';
 import { type McpSignInPrompts } from './mcp-sign-in.js';
-export type McpToolFailureReason = ExecutionFailureKind | 'context-unavailable' | 'not-exposed' | 'result-not-serializable' | 'adapter-error';
+export type McpToolFailureReason = ExecutionFailureKind | 'cancelled' | 'context-unavailable' | 'not-exposed' | 'result-not-serializable' | 'adapter-error';
 export type McpToolFailure = {
 readonly capabilityId: string;
 readonly toolName: string;
