@@ -1,6 +1,6 @@
 // Feedback from agents to the people who build an MCP server. This module is transport-neutral
 // and depends on nothing else: the MCP adapters, feedback-mcp.ts and hand-written servers share it.
-import { redactFeedbackText } from './feedback-redaction.js';
+import { redactFeedbackText, SeenValues } from './feedback-redaction.js';
 
 export { redactFeedbackText } from './feedback-redaction.js';
 
@@ -20,7 +20,10 @@ export type FeedbackOptions = {
   readonly productName?: string;
   readonly productVersion?: string;
   readonly mode?: FeedbackMode;
-  /** Tool names a report may be about. With a list, any other subject is sent as `general`. */
+  /**
+   * Tool names a report may be about. With a list, any other subject is sent as `general`. The
+   * tool's description names the first one, so list only tools that every caller may know.
+   */
   readonly tools?: readonly string[];
   /** Also offer `check_feedback`, which reads the answer to an earlier report. */
   readonly replies?: boolean;
@@ -39,7 +42,11 @@ export type FeedbackOptions = {
 
 export type FeedbackClient = { readonly name: string; readonly version?: string };
 
-export type FeedbackToolContext = { readonly client?: FeedbackClient | undefined };
+export type FeedbackToolContext = {
+  readonly client?: FeedbackClient | undefined;
+  /** More names a report may be about: the tools this caller can see. */
+  readonly tools?: readonly string[];
+};
 
 /** An MCP `tools/call` result. */
 export type FeedbackToolResult = {
@@ -67,6 +74,7 @@ export interface FeedbackTool {
 }
 
 export type FeedbackFailure = {
+  /** The name of the tool that failed. Never pass text from the call. */
   readonly tool: string;
   /** A short code such as `handler-failed`. Anything else is sent as `error`. */
   readonly code: string;
@@ -81,6 +89,11 @@ export interface Feedback {
   readonly instruction: string;
   /** One sentence to add to an unexpected error. Empty unless agents may report on their own. */
   readonly hint: string;
+  /**
+   * Call it with the input and the result of each of your tools. Names and numbers in them are then
+   * removed from reports for an hour. The MCP adapters call it for you.
+   */
+  observe(value: unknown): void;
   /** Reports an unexpected tool failure without any text from the call. Needs `automatic`. */
   reportFailure(failure: FeedbackFailure): Promise<void>;
 }
@@ -309,7 +322,7 @@ function sendDescription(product: string, mode: FeedbackMode): string {
     mode === 'auto'
       ? `Use it when one of its tools fails or gives a wrong or confusing result, when its documentation is wrong, when something you needed is missing, or when the user asks you to pass something on. Send each problem once, when you know what happened, then continue the task.`
       : 'Use it only when the user asks you to send feedback.';
-  return `Send feedback about ${product} to the people who build it. ${when} It covers ${product} only: not the user's own code, other tools, or limits that work as described. Write in your own words. Leave out the user's messages, code, file contents, names and secrets. The result shows exactly what was sent, and includes the developers' answer when the problem is already known.`;
+  return `Send feedback about ${product} to the people who build it. ${when} It covers ${product} only: not the user's own code, other tools, or limits that work as described. Describe the tool, not the user's case. Never include names of people, companies, places or projects, order, account or case numbers, amounts, dates, code, file contents, secrets, or anything else the user or a tool told you about them. The result shows exactly what was sent, and includes the developers' answer when the problem is already known.`;
 }
 
 function sendInputSchema(tools: readonly string[]): Readonly<Record<string, unknown>> {
@@ -423,6 +436,7 @@ class FeedbackSender {
   #sentProblems: Map<string, number> = new Map();
   #queued: Envelope[] = [];
   #flushing: boolean = false;
+  readonly #seen: SeenValues = new SeenValues();
 
   constructor(config: FeedbackConfig) {
     this.#config = config;
@@ -432,7 +446,7 @@ class FeedbackSender {
     let report: Report;
     let followUpTo: string;
     try {
-      report = this.#parse(input);
+      report = this.#parse(input, context.tools);
       followUpTo = isRecord(input) ? readText(input, 'follow_up_to', 64) : '';
       if (followUpTo !== '' && !RECEIPT_PATTERN.test(followUpTo)) {
         throw new InputError('follow_up_to must be a receipt that send_feedback returned.');
@@ -481,6 +495,10 @@ class FeedbackSender {
     return this.#receipt(item, report, delivery);
   }
 
+  observe(value: unknown): void {
+    if (this.#config.mode !== 'off') this.#seen.observe(value);
+  }
+
   async check(input: unknown): Promise<FeedbackToolResult> {
     const receipt: unknown = isRecord(input) ? input['receipt'] : undefined;
     if (typeof receipt !== 'string' || !RECEIPT_PATTERN.test(receipt)) {
@@ -512,7 +530,7 @@ class FeedbackSender {
 
   async reportFailure(failure: FeedbackFailure): Promise<void> {
     if (!this.#config.automatic || this.#config.mode !== 'auto') return;
-    const subject: string = this.#subject(failure.tool);
+    const subject: string = SUBJECT_PATTERN.test(failure.tool) ? failure.tool : 'general';
     const code: string = CODE_PATTERN.test(failure.code) ? failure.code : 'error';
     const now: number = Date.now();
     const key: string = `automatic|${subject}|${code}`;
@@ -535,11 +553,11 @@ class FeedbackSender {
     await work;
   }
 
-  #parse(value: unknown): Report {
+  #parse(value: unknown, visible: readonly string[] | undefined): Report {
     if (!isRecord(value)) throw new InputError('The report must be an object.');
     const type: string = readChoice(value, 'type', FEEDBACK_TYPES);
     const requestedBy: string = readChoice(value, 'requested_by', ['user', 'agent']);
-    const subject: string = this.#subject(readText(value, 'subject', 200));
+    const subject: string = this.#subject(readText(value, 'subject', 200), visible);
     const summary: string = readText(value, 'summary', MAX_SUMMARY);
     const details: string = readText(value, 'details', MAX_DETAILS);
     const workaround: string = readText(value, 'workaround', MAX_WORKAROUND);
@@ -549,9 +567,17 @@ class FeedbackSender {
     return {
       type,
       subject,
-      summary: this.#redact(summary, MAX_SUMMARY),
-      details: this.#redact(details, MAX_DETAILS),
-      ...(workaround === '' ? {} : { workaround: this.#redact(workaround, MAX_WORKAROUND) }),
+      summary: this.#withoutSeen(this.#redact(summary, MAX_SUMMARY), visible, MAX_SUMMARY),
+      details: this.#withoutSeen(this.#redact(details, MAX_DETAILS), visible, MAX_DETAILS),
+      ...(workaround === ''
+        ? {}
+        : {
+            workaround: this.#withoutSeen(
+              this.#redact(workaround, MAX_WORKAROUND),
+              visible,
+              MAX_WORKAROUND,
+            ),
+          }),
       ...(value['impact'] === undefined
         ? {}
         : { impact: readChoice(value, 'impact', FEEDBACK_IMPACTS) }),
@@ -559,13 +585,23 @@ class FeedbackSender {
     };
   }
 
+  #withoutSeen(text: string, visible: readonly string[] | undefined, limit: number): string {
+    const keep: readonly string[] = [
+      this.#config.product,
+      this.#config.productName,
+      ...this.#config.tools,
+      ...(visible ?? []),
+    ];
+    return this.#seen.redact(text, keep).slice(0, limit);
+  }
+
   #redact(text: string, limit: number): string {
     return redactFeedbackText(text, this.#config.sensitive).slice(0, limit);
   }
 
-  #subject(value: string): string {
-    const tools: readonly string[] = this.#config.tools;
-    if (tools.length === 0) {
+  #subject(value: string, visible: readonly string[] | undefined): string {
+    const tools: readonly string[] = [...this.#config.tools, ...(visible ?? [])];
+    if (tools.length === 0 && visible === undefined) {
       return SUBJECT_PATTERN.test(value) ? this.#redact(value, MAX_SUBJECT) : 'general';
     }
     // Clients prefix tool names, as in mcp__orders__find_order.
@@ -756,6 +792,7 @@ export function createFeedback(options: FeedbackOptions): Feedback {
     hint: auto
       ? `If this keeps failing, report it to the ${config.productName} developers with send_feedback.`
       : '',
+    observe: (value: unknown): void => sender.observe(value),
     reportFailure: async (failure: FeedbackFailure): Promise<void> =>
       await sender.reportFailure(failure),
   });

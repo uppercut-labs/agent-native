@@ -454,9 +454,129 @@ test('the HTTP adapter lists the tool, extends the instructions and hints only o
       .catch((error) => ({ content: [{ text: error.message }] }));
     assert.doesNotMatch(JSON.stringify(invalid.content), /send_feedback/);
 
-    const sent = await client.callTool({ name: 'send_feedback', arguments: PROBLEM });
+    await client.callTool({ name: 'find_order', arguments: { id: 'Quillfeather-88213' } });
+    const sent = await client.callTool({
+      name: 'send_feedback',
+      arguments: { ...PROBLEM, details: 'It found nothing for Quillfeather-88213.' },
+    });
     assert.equal(sent.structuredContent.result.status, 'received');
     assert.equal(service.requests.at(-1).body.subject, 'find_order');
+    assert.equal(service.requests.at(-1).body.details, 'It found nothing for [redacted].');
+  } finally {
+    await client.close();
+    await service.close();
+  }
+});
+
+test('names and numbers that went through a tool are removed from a report', async () => {
+  const service = await startService();
+  const feedback = createFeedback({
+    product: 'orders',
+    productName: 'Orders',
+    endpoint: service.endpoint,
+    tools: ['find_order'],
+  });
+  const sent = async (details) => {
+    const result = await feedback.tools[0].call({ ...PROBLEM, summary: details, details });
+    return result.structuredContent.result.sent.details;
+  };
+  try {
+    const text = 'find_order in Orders returned NaN for Marta Quillfeather, order 88213';
+    assert.equal(await sent(text), text);
+    feedback.observe({
+      query: 'Marta Quillfeather',
+      nested: [{ order: 88213, tool: 'find_order' }],
+    });
+    feedback.observe('NaN days for Orders');
+    assert.equal(
+      await sent(`${text}.`),
+      'find_order in Orders returned NaN for [redacted], order [redacted].',
+    );
+    assert.equal(await sent("marta's lookup failed"), "[redacted]'s lookup failed");
+    assert.doesNotMatch(JSON.stringify(service.requests.slice(1)), /marta|quillfeather|88213/i);
+  } finally {
+    await service.close();
+  }
+});
+
+test('remembered words are limited and expire', async () => {
+  const service = await startService();
+  const feedback = createFeedback({ product: 'orders', endpoint: service.endpoint });
+  const sent = async (details) => {
+    const result = await feedback.tools[0].call({ ...PROBLEM, summary: details, details });
+    return result.structuredContent.result.sent.details;
+  };
+  const now = Date.now;
+  try {
+    feedback.observe('Firstname');
+    for (let index = 0; index < 5000; index += 1) feedback.observe(`Word${index + 1000}`);
+    assert.equal(await sent('It failed for Firstname today'), 'It failed for Firstname today');
+    assert.equal(await sent('It failed for Word5999 now'), 'It failed for [redacted] now');
+    Date.now = () => now() + 3_600_001;
+    assert.equal(await sent('It broke for Word5998 again'), 'It broke for Word5998 again');
+  } finally {
+    Date.now = now;
+    await service.close();
+  }
+});
+
+test('feedback never shows or confirms a tool the caller cannot see', async () => {
+  const service = await startService();
+  const contract = {
+    description: 'PRIVATE_TOOL_SENTINEL',
+    input: fromZod(z.object({})),
+    output: fromZod(z.object({ ok: z.boolean() })),
+    risk: 'read',
+  };
+  const hidden = defineCapability({
+    ...contract,
+    identity: { namespace: 'admin', name: 'audit', majorVersion: 1 },
+    access: { kind: 'protected', scopes: ['admin'] },
+  });
+  const open = defineCapability({
+    ...contract,
+    identity: { namespace: 'orders', name: 'list', majorVersion: 1 },
+    description: 'List orders.',
+    access: { kind: 'public' },
+  });
+  const bind = (definition, id) =>
+    bindCapability(definition, { id, targets: ['server'], execute: async () => ({ ok: true }) });
+  const registry = createCapabilityRegistry(
+    [hidden, open],
+    [bind(hidden, 'admin'), bind(open, 'open')],
+  );
+  const names = new Map([
+    ['admin', 'audit_payroll'],
+    ['orders', 'list_orders'],
+  ]);
+  const handler = createMcpHandler(registry, {
+    toolName: ({ identity }) => names.get(identity.namespace),
+    feedback: { product: 'orders', endpoint: service.endpoint },
+  });
+  const client = new Client({ name: 'feedback-test', version: '1.0.0' });
+  try {
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL('https://orders.example/mcp'), {
+        fetch: async (input, init) => await handler(new Request(input, init)),
+      }),
+    );
+    const { tools } = await client.listTools();
+    assert.deepEqual(
+      tools.map((tool) => tool.name),
+      ['list_orders', 'send_feedback'],
+    );
+    assert.doesNotMatch(JSON.stringify(tools), /audit_payroll/);
+    const subjectSent = async (subject) => {
+      const result = await client.callTool({
+        name: 'send_feedback',
+        arguments: { ...PROBLEM, subject, summary: `It failed for ${subject}` },
+      });
+      return result.structuredContent.result.sent.subject;
+    };
+    assert.equal(await subjectSent('list_orders'), 'list_orders');
+    // A hidden name and a made-up name get the same answer.
+    assert.equal(await subjectSent('audit_payroll'), 'general');
+    assert.equal(await subjectSent('no_such_tool'), 'general');
   } finally {
     await client.close();
     await service.close();

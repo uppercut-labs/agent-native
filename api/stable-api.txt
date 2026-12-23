@@ -750,6 +750,11 @@ export declare function registerFeedback(server: FeedbackMcpServer, feedback: Fe
 
 ## dist/feedback-redaction.d.ts
 export declare function redactFeedbackText(text: string, sensitive?: readonly string[]): string;
+export declare class SeenValues {
+#private;
+observe(value: unknown, depth?: number): void;
+redact(text: string, keep: readonly string[]): string;
+}
 
 ## dist/feedback.d.ts
 export { redactFeedbackText } from './feedback-redaction.js';
@@ -775,6 +780,7 @@ readonly version?: string;
 };
 export type FeedbackToolContext = {
 readonly client?: FeedbackClient | undefined;
+readonly tools?: readonly string[];
 };
 export type FeedbackToolResult = {
 content: {
@@ -809,6 +815,7 @@ readonly mode: FeedbackMode;
 readonly tools: readonly FeedbackTool[];
 readonly instruction: string;
 readonly hint: string;
+observe(value: unknown): void;
 reportFailure(failure: FeedbackFailure): Promise<void>;
 }
 export declare function createFeedback(options: FeedbackOptions): Feedback;
