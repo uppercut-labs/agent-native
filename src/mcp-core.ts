@@ -9,6 +9,7 @@ import {
   McpServer,
   type OAuthTokenVerifier,
   requireBearerAuth,
+  type ServerContext,
   type StandardSchemaWithJSON,
   type ToolAnnotations,
 } from '@modelcontextprotocol/server';
@@ -20,6 +21,7 @@ import {
   type TrustedPrincipal,
 } from './auth.js';
 import { assertNever } from './core/assert-never.js';
+import type { CapabilityError } from './core/capability-error.js';
 import { capabilitySurfaceNames, createCapabilitySurfaceMap } from './core/composition.js';
 import {
   type CapabilityDefinition,
@@ -31,6 +33,7 @@ import type {
   AuthorizationPort,
   AuthorizationRequest,
   ExecutionCaller,
+  ExecutionFailure,
   ExecutionFailureKind,
   ExecutionResult,
 } from './core/executor.js';
@@ -70,6 +73,8 @@ export type McpToolFailure = {
   readonly capabilityId: string;
   readonly toolName: string;
   readonly reason: McpToolFailureReason;
+  /** The code of the `CapabilityError` the binding threw. */
+  readonly errorCode?: string;
   readonly observation?: DiagnosticObservation;
 };
 
@@ -81,6 +86,8 @@ export type McpExecutionContext = {
 /** The name and version a client sees in the server's initialize or discover result. */
 export type McpServerInfo = {
   readonly name: string;
+  /** The name shown to people. Clients fall back to `name`. */
+  readonly title?: string;
   readonly version: string;
 };
 
@@ -141,18 +148,21 @@ export type McpAppResourceDefinition = {
   readonly html: string;
 };
 
+export type McpToolHandler = (input: unknown, context: ServerContext) => Promise<CallToolResult>;
+
 export interface McpAppRegistration {
   readonly resources: readonly McpAppResourceDefinition[];
   readonly registerTool: (
     server: McpServer,
     name: string,
     config: {
+      readonly title?: string;
       readonly description: string;
       readonly inputSchema: ReturnType<typeof sdkSchema>;
       readonly outputSchema: ReturnType<typeof sdkSchema>;
       readonly annotations: ToolAnnotations;
     },
-    handler: (input: unknown) => Promise<CallToolResult>,
+    handler: McpToolHandler,
     resourceUri: string,
   ) => void;
   readonly registerResources: (
@@ -187,6 +197,7 @@ function validateEndpoint(value: string = DEFAULT_ENDPOINT): string {
 }
 
 type McpToolConfig = {
+  title?: string;
   description: string;
   inputSchema: StandardSchemaWithJSON<unknown, unknown>;
   outputSchema: StandardSchemaWithJSON<unknown, unknown>;
@@ -226,6 +237,7 @@ type ToolTextContent = { type: 'text'; text: string };
 
 type ToolErrorResult = {
   content: ToolTextContent[];
+  structuredContent?: { error: Record<string, unknown> };
   isError: boolean;
 };
 
@@ -304,6 +316,12 @@ export function validateServerIdentity(
   ) {
     throw new TypeError('serverInfo needs a non-empty name and version');
   }
+  if (
+    serverInfo?.title !== undefined &&
+    (typeof serverInfo.title !== 'string' || serverInfo.title.trim() === '')
+  ) {
+    throw new TypeError('serverInfo.title must be a non-empty string');
+  }
   if (instructions !== undefined && typeof instructions !== 'string') {
     throw new TypeError('instructions must be a string');
   }
@@ -311,7 +329,11 @@ export function validateServerIdentity(
     serverInfo:
       serverInfo === undefined
         ? { name: 'uppercut-agent-native', version: PACKAGE_VERSION }
-        : { name: serverInfo.name, version: serverInfo.version },
+        : {
+            name: serverInfo.name,
+            ...(serverInfo.title === undefined ? {} : { title: serverInfo.title }),
+            version: serverInfo.version,
+          },
     ...(instructions === undefined ? {} : { instructions }),
   };
 }
@@ -448,6 +470,21 @@ function toolError(message: string): ToolErrorResult {
   };
 }
 
+// What the binding chose to tell its caller. An error result is exempt from the output schema.
+function declaredToolError(error: CapabilityError): ToolErrorResult {
+  return {
+    ...toolError(`${error.code}: ${error.message}`),
+    structuredContent: {
+      error: { code: error.code, message: error.message, ...error.details },
+    },
+  };
+}
+
+// What a declared error can say about a person. Its code stays usable in feedback reports.
+function errorText({ error }: ExecutionFailure): unknown {
+  return error === undefined ? undefined : [error.message, error.details];
+}
+
 function deadlineToolError(risk: CapabilityRisk): ToolErrorResult {
   return toolError(
     risk === 'read'
@@ -474,6 +511,16 @@ function executorError(reason: ExecutionFailureKind): string {
     default:
       return assertNever(reason);
   }
+}
+
+function failureToolError(
+  { reason, error }: ExecutionFailure,
+  risk: CapabilityRisk,
+): ToolErrorResult {
+  if (error !== undefined) return declaredToolError(error);
+  return reason === 'deadline-exceeded'
+    ? deadlineToolError(risk)
+    : toolError(executorError(reason));
 }
 
 function defaultContext(): McpExecutionContext {
@@ -555,7 +602,7 @@ export async function buildMcpServer(
   // Declare tools even when discovery hides every definition, so tools/list answers with an
   // empty list instead of method-not-found.
   const server: McpServer = new McpServer(
-    { name: projection.serverInfo.name, version: projection.serverInfo.version },
+    { ...projection.serverInfo },
     {
       capabilities: { tools: { listChanged: true } },
       ...(projection.instructions === undefined ? {} : { instructions: projection.instructions }),
@@ -578,19 +625,23 @@ export async function buildMcpServer(
     if (!discovery.visible) continue;
     const capabilityId: string = canonicalCapabilityId(definition.identity);
     const name: string = projection.toolNames.get(capabilityId) ?? mcpToolName(definition.identity);
-    const fail = (
+    const failed = (
       reason: McpToolFailureReason,
       result: ToolErrorResult,
       observation?: DiagnosticObservation,
+      error?: CapabilityError,
     ): ToolErrorResult => {
       reportFailure(projection, {
         capabilityId,
         toolName: name,
         reason,
+        ...(error === undefined ? {} : { errorCode: error.code }),
         ...(observation === undefined ? {} : { observation }),
       });
       const feedback: Feedback | undefined = projection.feedback;
-      if (feedback === undefined || !isUnexpectedFailure(reason)) return result;
+      if (feedback === undefined || error !== undefined || !isUnexpectedFailure(reason)) {
+        return result;
+      }
       const client: Implementation | undefined = server.server.getClientVersion();
       feedback
         .reportFailure({ tool: name, code: reason, ...(client === undefined ? {} : { client }) })
@@ -608,6 +659,7 @@ export async function buildMcpServer(
       resultSchema(definition.output.toJSONSchema()),
     );
     const toolConfig: McpToolConfig = {
+      ...(definition.title === undefined ? {} : { title: definition.title }),
       description: `${definition.description} Returns the contract value under structuredContent.result.`,
       inputSchema,
       outputSchema,
@@ -622,9 +674,15 @@ export async function buildMcpServer(
         resource.capabilityId === canonicalCapabilityId(definition.identity),
     );
     if (appResource !== undefined) visibleAppResources.set(appResource.uri, appResource);
-    const toolHandler: (input: unknown) => Promise<ToolErrorResult | ToolSuccessResult> = async (
+    const toolHandler = async (
       input: unknown,
+      context: ServerContext,
     ): Promise<ToolErrorResult | ToolSuccessResult> => {
+      // Aborted when the client cancels the call or the connection ends. Nobody reads the result
+      // then, so whatever the binding does next is not a failure to report.
+      const requestSignal: AbortSignal = context.mcpReq.signal;
+      const fail = (...args: Parameters<typeof failed>): ToolErrorResult =>
+        requestSignal.aborted ? args[1] : failed(...args);
       if (!isDestructiveCapabilityExposed(definition, 'mcp', projection.surfaceExposure)) {
         return fail('not-exposed', toolError('Capability not found.'));
       }
@@ -638,6 +696,12 @@ export async function buildMcpServer(
           }, deadlineMs);
         },
       );
+      const cancel = (): void => {
+        clearTimeout(timer);
+        controller.abort();
+      };
+      if (requestSignal.aborted) cancel();
+      else requestSignal.addEventListener('abort', cancel, { once: true });
       const operation: Promise<OperationOutcome> = (async (): Promise<OperationOutcome> => {
         let context: McpExecutionContext;
         try {
@@ -654,8 +718,9 @@ export async function buildMcpServer(
           authorization: context.authorization,
           signal: controller.signal,
         });
-        if (result.kind === 'success') {
-          projection.feedback?.observe(result.value, { caller: feedbackCaller(context) });
+        const shown: unknown = result.kind === 'success' ? result.value : errorText(result);
+        if (shown !== undefined) {
+          projection.feedback?.observe(shown, { caller: feedbackCaller(context) });
         }
         return { kind: 'complete' as const, result };
       })();
@@ -669,10 +734,9 @@ export async function buildMcpServer(
         if (outcome.result.kind === 'failure')
           return fail(
             outcome.result.reason,
-            outcome.result.reason === 'deadline-exceeded'
-              ? deadlineToolError(definition.risk)
-              : toolError(executorError(outcome.result.reason)),
+            failureToolError(outcome.result, definition.risk),
             outcome.result.observation,
+            outcome.result.error,
           );
         const value: unknown = outcome.result.value;
         let valueJson: string | undefined;
@@ -704,7 +768,8 @@ export async function buildMcpServer(
       } catch {
         return fail('adapter-error', toolError('Capability execution is unavailable.'));
       } finally {
-        if (timer !== undefined) clearTimeout(timer);
+        clearTimeout(timer);
+        requestSignal.removeEventListener('abort', cancel);
       }
     };
     visibleToolNames.push(name);

@@ -132,7 +132,7 @@ Every binding receives the caller the executor authorized as `context.caller`. F
 
 ## Operator failure hook
 
-Tool errors returned to the client are deliberately generic. To see why a call failed, pass `onToolFailure`. It receives the capability ID, the tool name, a reason (an executor failure kind, or `context-unavailable`, `not-exposed`, `result-not-serializable` or `adapter-error`) and the executor's `DiagnosticObservation`. It never receives input, output, credentials or exception text. Errors thrown by the hook are ignored. To log a binding exception, catch it inside the binding.
+Tool errors returned to the client are deliberately generic, except [errors a binding declares](capabilities-and-bindings.md#errors-for-the-caller). To see why a call failed, pass `onToolFailure`. It receives the capability ID, the tool name, a reason (an executor failure kind, or `context-unavailable`, `not-exposed`, `result-not-serializable` or `adapter-error`) and the executor's `DiagnosticObservation`. For a declared error it also receives the code as `errorCode`. It never receives input, output, credentials or exception text. Errors thrown by the hook are ignored. To log a binding exception, catch it inside the binding.
 
 The [E11 executor and operator recipe](https://github.com/uppercut-labs/agent-native/blob/main/examples/e11-diagnostics-fault-lab/project/src/executor-selection.mjs)
 runs with `npm run example:e11`; repeat it with `npm run selection` in the exported project.

@@ -25,7 +25,7 @@ const server = serveMcpStdio(registry, {
 
 - lists `send_feedback` beside your tools, on every connection that can list tools. It is not a capability, so discovery rules and grants don't apply to it, and neither does the public-read rule of the stdio adapter. It names and accepts only tools that the caller can already see;
 - adds one sentence to your `instructions` that tells the agent when to report;
-- adds a hint to results of unexpected failures (`handler-failed`, `invalid-output`, `result-not-serializable`, `adapter-error`). Invalid input and denied access get no hint.
+- adds a hint to results of unexpected failures (`handler-failed`, `invalid-output`, `result-not-serializable`, `adapter-error`). Invalid input, denied access and [declared errors](capabilities-and-bindings.md#errors-for-the-caller) get no hint.
 
 ### A server built on the MCP SDK
 
