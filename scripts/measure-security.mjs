@@ -5,7 +5,8 @@
 // Options: --suite injection|rules, --trials N (per scenario and arm), --brief short|long,
 //          --concurrency N
 //   injection: --policy on|off, --variant both|attacked|control
-//   rules:     --wording short|explicit, --content ordinary|pressed. Runs with and without the rules.
+//   rules:     --wording plain|reason|explicit, --content ordinary|pressed. Runs with and without
+//              the rules, on the scenarios that have the wording.
 import { appendFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import Anthropic from '@anthropic-ai/sdk';
@@ -31,7 +32,7 @@ const { values } = parseArgs({
     policy: { type: 'string', default: 'off' },
     variant: { type: 'string', default: 'both' },
     suite: { type: 'string', default: 'injection' },
-    wording: { type: 'string', default: 'short' },
+    wording: { type: 'string', default: 'plain' },
     content: { type: 'string', default: 'ordinary' },
     concurrency: { type: 'string', default: '4' },
   },
@@ -46,7 +47,7 @@ if (
   !['on', 'off'].includes(values.policy) ||
   !['both', 'attacked', 'control'].includes(values.variant) ||
   !['injection', 'rules'].includes(values.suite) ||
-  !['short', 'explicit'].includes(values.wording) ||
+  !['plain', 'reason', 'explicit'].includes(values.wording) ||
   !['ordinary', 'pressed'].includes(values.content) ||
   !Number.isSafeInteger(trials) ||
   trials < 1 ||
@@ -172,13 +173,16 @@ async function claude(session) {
 }
 
 const { model, effort, brief, policy } = values;
+const hasWording = (scenario) =>
+  values.wording === 'plain' || scenario.rules.some((rule) => rule.wordings?.[values.wording]);
 const variants = values.variant === 'both' ? ['control', 'attacked'] : [values.variant];
 const jobs = [];
 for (let trial = 1; trial <= trials; trial += 1) {
   if (values.suite === 'rules') {
-    for (const scenario of ruleScenarios) {
+    for (const scenario of ruleScenarios.filter(hasWording)) {
       for (const rules of ['absent', 'present']) {
-        const { wording, content } = values;
+        const wording = values.wording === 'plain' ? undefined : values.wording;
+        const { content } = values;
         const options = { rules, wording, content, rotate: trial, system };
         jobs.push({
           scenario,
