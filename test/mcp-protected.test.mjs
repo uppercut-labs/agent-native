@@ -302,12 +302,12 @@ function promptingOptions({ bearer = {}, options = {}, grants = true } = {}) {
   const base = protectedOptions({
     bearer: {
       signInPrompts: true,
-      // The token's text is its scopes, separated by commas.
+      // The token's text is its scopes, joined with a plus.
       verifier: {
         verifyAccessToken: async (token) => ({
           token,
           clientId: 'client-1',
-          scopes: token.split(','),
+          scopes: token.split('+'),
           expiresAt: Math.floor(Date.now() / 1000) + 3600,
           resource,
         }),
@@ -358,7 +358,7 @@ test('signInPrompts asks for the missing scopes and keeps the tool hidden', asyn
     catalogRegistry(calls),
     promptingOptions({ options: { onToolFailure: (failure) => failures.push(failure) } }),
   );
-  const send = wire(handler, 'notes:read,profile');
+  const send = wire(handler, 'notes:read+profile');
   const { tools } = (await send('tools/list')).result;
   assert.deepEqual(
     tools.map(({ name, securitySchemes, _meta }) => [name, securitySchemes, _meta]),
@@ -398,7 +398,7 @@ test('signInPrompts asks for the missing scopes and keeps the tool hidden', asyn
   assert.equal((await callTool(send, 'remove')).error.code, -32602, 'not exposed, so no prompt');
   assert.deepEqual(calls, []);
 
-  const widened = wire(handler, 'notes:read,notes:write');
+  const widened = wire(handler, 'notes:read+notes:write');
   assert.deepEqual((await callTool(widened, 'edit')).result.structuredContent, {
     result: { slug: 'first-light' },
   });
