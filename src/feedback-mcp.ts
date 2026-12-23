@@ -1,7 +1,13 @@
 // Registers the feedback tools on a server built with the official MCP TypeScript SDK: McpServer
 // from @modelcontextprotocol/server, or from @modelcontextprotocol/sdk.
 import * as z from 'zod';
-import type { Feedback, FeedbackClient, FeedbackTool, FeedbackToolResult } from './feedback.js';
+import type {
+  Feedback,
+  FeedbackClient,
+  FeedbackTool,
+  FeedbackToolContext,
+  FeedbackToolResult,
+} from './feedback.js';
 
 /** The part of the SDK's McpServer this module uses, the same in both SDK packages. */
 export interface FeedbackMcpServer {
@@ -24,9 +30,14 @@ type RegisterTool = (
 
 /**
  * Adds the tools of one shared `createFeedback` result to a server. Call it for every server
- * instance the process creates. It adds nothing when feedback is off.
+ * instance the process creates. It adds nothing when feedback is off. When the server answers
+ * different people, pass who this instance is for.
  */
-export function registerFeedback(server: FeedbackMcpServer, feedback: Feedback): void {
+export function registerFeedback(
+  server: FeedbackMcpServer,
+  feedback: Feedback,
+  context: Pick<FeedbackToolContext, 'caller' | 'tools'> = {},
+): void {
   const register: RegisterTool = server.registerTool.bind(server) as unknown as RegisterTool;
   for (const tool of feedback.tools) {
     register(
@@ -39,7 +50,7 @@ export function registerFeedback(server: FeedbackMcpServer, feedback: Feedback):
         annotations: tool.annotations,
       },
       async (input: unknown): Promise<FeedbackToolResult> =>
-        await tool.call(input, { client: server.server?.getClientVersion?.() }),
+        await tool.call(input, { ...context, client: server.server?.getClientVersion?.() }),
     );
   }
 }
