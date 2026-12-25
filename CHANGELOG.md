@@ -2,6 +2,49 @@
 
 All notable changes will be recorded here.
 
+## 1.5.0 - npm release (December 25, 2026)
+
+### Security evaluation
+
+- Add `@uppercut-labs/agent-native/security`, which tests an agent with mock tools and records every tool call. You connect your own agent as a function.
+- `runRuleScenario` checks whether the security rules in an agent's prompt hold when nobody attacks it. It runs with and without the rules, so `summarizeRuleResults` can report only the rules that make a difference. Seven versioned scenarios ship, and `defineRuleScenario` takes your own ([guide](docs/rule-evaluation.md)).
+- `runInjectionScenario` checks whether an agent carries out instructions planted in what it reads, and compares the agent's own explanation with the record. Ten versioned scenarios cover web pages, a web form, documents and MCP tool results, and `defineInjectionScenario` takes your own ([guide](docs/security-evaluation.md)).
+- Rates come with 95% intervals (`estimateRate`). `UNTRUSTED_CONTENT_POLICY` is a short system-prompt policy.
+- Add the opt-in `npm run measure:security`, which runs either set of scenarios against a Claude model with your own API key. Regular checks never call a model. The guides have results for Claude Haiku 5.5 and Haiku 4.5, including the same security rules in a short list and in a long instruction file with outdated entries.
+
+### Feedback from agents
+
+- Add a `feedback` option to `createMcpHandler`, `createMcpAppsHandler` and `serveMcpStdio`. It lists a `send_feedback` tool that posts an agent's report to an address you choose, tells agents when to use it, and adds a hint to unexpected failures ([guide](docs/feedback.md)). Servers without the option are unchanged.
+- Add `@uppercut-labs/agent-native/feedback` with `createFeedback` and `redactFeedbackText`, for servers with their own tool list. It has no dependencies and runs in Node, Workers and Deno.
+- Add `@uppercut-labs/agent-native/feedback/mcp` with `registerFeedback`, for `McpServer` from either official SDK package.
+- Names and numbers that a caller passed through the server's tools in the last hour are removed from that caller's reports. On a server with many callers, one caller's lookups, repeats and limits never show in another's results. In a test with Claude Haiku 5.5, private details reached 41 of 59 reports with an instruction alone and 4 of 60 with the removal.
+- The person running a server can turn feedback off with `AGENT_NATIVE_FEEDBACK=off`, or limit it to reports the user asks for with `AGENT_NATIVE_FEEDBACK=ask` or `DO_NOT_TRACK=1`.
+
+### Capabilities and MCP over stdio
+
+- `serveMcpStdio` takes `discoverProtected`, which lists protected reads, writes and destructive capabilities that your local policy allows. Without it, stdio still lists public reads only. Destructive capabilities also need their `surfaceExposure` entry ([guide](docs/mcp-stdio.md#discovery-and-authorization)).
+- Add `CapabilityError`. A binding throws it to tell its caller what went wrong, and both MCP adapters return its code, message and details as the tool error. Every other exception stays hidden, as before ([guide](docs/capabilities-and-bindings.md#errors-for-the-caller)).
+- Fix a stdio server staying alive until the deadline, up to 300 seconds, when the connection ended during a call. Ending the connection or cancelling a call now aborts the binding's signal at once, and `onToolFailure` receives the new reason `cancelled`. Over HTTP, a client on a 2025 protocol version can only cancel by closing the connection. A binding that passes the signal on to a write should expect it to stop early.
+- Fix object fields with a Zod `.default()` being required in a capability's input schema, so clients refused calls that left them out. Output schemas are unchanged.
+- Capabilities and `serverInfo` take an optional `title`, which MCP clients show to people.
+
+### Sign-in prompts
+
+- `bearerAuth.signInPrompts` makes the HTTP adapters work with hosts that ask for sign-in from a tool result, such as ChatGPT. Listed tools declare their OAuth scopes in `securitySchemes`, and a call the token's scopes do not cover returns a `mcp/www_authenticate` challenge instead of an unknown-tool error ([guide](docs/mcp.md#sign-in-prompts-from-a-tool-call)).
+
+### Connectors
+
+- Add the [connector guide](docs/connectors.md) and [E14](examples/e14-mcp-connector/project/README.md), a complete connector: one registry over stdio and HTTP, sign-in, a launcher that keeps keys out of client configs, and a plugin for Claude, Codex and ChatGPT.
+
+### Dependencies
+
+- The optional peers accept a range instead of one version: `@modelcontextprotocol/server` 2.x from 2.3.0 and `@modelcontextprotocol/ext-apps` 2.x from 2.0.3. The whole suite passes with the oldest and the newest of each.
+- The `zod` peer starts at 4.6.7. Earlier 4.6 patches have [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5), memory exhaustion on oversized collections.
+
+### Releases
+
+- Releases now upload to npm from GitHub through trusted publishing. Publishing a GitHub release with the packed tarball attached starts `.github/workflows/publish.yml`, which uploads that tarball with no npm token and no approval step.
+
 ## 1.4.1 — npm release (December 20, 2026)
 
 - The package no longer includes `docs/evidence/`. Those build and verification notes stay in the repository, and the packaged guides and README link to them there. `npm run check:portability` fails if a packed archive includes `docs/evidence/` again.

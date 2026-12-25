@@ -1,0 +1,25 @@
+{
+  "name": "notes",
+  "version": "1.0.0",
+  "description": "Keep short dated notes from a conversation, through the Notes connector and a skill that says when to use each tool.",
+  "author": { "name": "Example Publisher", "url": "https://example.com" },
+  "license": "MIT",
+  "keywords": ["notes", "mcp"],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Notes",
+    "shortDescription": "Short dated notes",
+    "longDescription": "Save, list, read and delete short notes from a conversation. Read tools never change anything; creating and deleting are separate tools.",
+    "developerName": "Example Publisher",
+    "category": "Productivity",
+    "capabilities": [],
+    "websiteURL": "https://notes.example.com",
+    "supportURL": "https://notes.example.com/support",
+    "privacyPolicyURL": "https://notes.example.com/privacy",
+    "termsOfServiceURL": "https://notes.example.com/terms",
+    "defaultPrompt": ["List my notes from this week"],
+    "composerIcon": "./assets/logo.png",
+    "logo": "./assets/logo.png"
+  }
+}

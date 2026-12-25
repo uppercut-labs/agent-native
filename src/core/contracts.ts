@@ -1,4 +1,4 @@
-import { cloneJsonValue, type SchemaPort } from './schema.js';
+import { cloneJsonValue, inputPortFor, type SchemaPort } from './schema.js';
 import { createDiagnosticObservation, type DiagnosticObservation } from './diagnostics.js';
 
 export type CapabilityIdentity = {
@@ -32,6 +32,8 @@ export type CapabilitySurfaceOverrides = {
 
 export type CapabilityDefinition<Input, Output> = {
   readonly identity: CapabilityIdentity;
+  /** A short name for people, such as `Find an album`. */
+  readonly title?: string;
   readonly description: string;
   readonly input: SchemaPort<Input>;
   readonly output: SchemaPort<Output>;
@@ -42,6 +44,8 @@ export type CapabilityDefinition<Input, Output> = {
 
 export type CapabilityDefinitionOptions<Input, Output> = {
   readonly identity: CapabilityIdentity;
+  /** A short name for people, such as `Find an album`. */
+  readonly title?: string;
   readonly description: string;
   readonly input: SchemaPort<Input>;
   readonly output: SchemaPort<Output>;
@@ -218,6 +222,8 @@ export function isCapabilityDefinition(
       name: identity['name'],
       majorVersion: identity['majorVersion'],
     }) ||
+    (value['title'] !== undefined &&
+      (typeof value['title'] !== 'string' || value['title'].trim().length === 0)) ||
     typeof value['description'] !== 'string' ||
     value['description'].trim().length === 0 ||
     (value['risk'] !== 'read' && value['risk'] !== 'write' && value['risk'] !== 'destructive')
@@ -311,6 +317,7 @@ export function defineCapability<Input, Output>(
   if (!Number.isSafeInteger(options.identity.majorVersion) || options.identity.majorVersion < 1) {
     throw new RangeError('identity.majorVersion must be a positive safe integer');
   }
+  if (options.title !== undefined) assertNonEmpty(options.title, 'title');
   assertNonEmpty(options.description, 'description');
 
   if (options.risk !== 'read' && options.risk !== 'write' && options.risk !== 'destructive') {
@@ -373,8 +380,9 @@ export function defineCapability<Input, Output>(
   const surfaces: CapabilitySurfaceOverrides | undefined = freezeSurfaces(options.surfaces);
   return Object.freeze({
     identity,
+    ...(options.title === undefined ? {} : { title: options.title.trim() }),
     description: options.description.trim(),
-    input: options.input,
+    input: inputPortFor(options.input),
     output: options.output,
     risk: options.risk,
     access,

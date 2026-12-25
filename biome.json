@@ -23,6 +23,7 @@
       "!examples/e09-album-explorer/.exported",
       "!examples/e13-ui-patterns/.exported",
       "!examples/e13-ui-patterns/project/dist",
+      "!examples/e14-mcp-connector/.exported",
       "!examples/readability/**/.next",
       "!examples/readability/**/.nuxt",
       "!examples/readability/**/.output",

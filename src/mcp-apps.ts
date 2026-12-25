@@ -3,18 +3,16 @@ import {
   registerAppTool,
   RESOURCE_MIME_TYPE,
 } from '@modelcontextprotocol/ext-apps/server';
-import type {
-  CallToolResult,
-  McpServer,
-  StandardSchemaWithJSON,
-} from '@modelcontextprotocol/server';
+import type { McpServer, StandardSchemaWithJSON } from '@modelcontextprotocol/server';
 import { type CapabilityDefinition, canonicalCapabilityId } from './core/contracts.js';
 import type { CapabilityRegistry } from './core/registry.js';
 import {
+  appToolMeta,
   createMcpHandlerWithAppRegistration,
   type McpAdapterOptions,
   type McpAppRegistration,
   type McpAppResourceDefinition,
+  type McpToolHandler,
 } from './mcp-core.js';
 
 const MAX_RESOURCE_BYTES: number = 1024 * 1024;
@@ -163,7 +161,7 @@ function createRegistration(resources: readonly McpAppResource[]): McpAppRegistr
       server: McpServer,
       name: string,
       config: Parameters<McpAppRegistration['registerTool']>[2],
-      handler: (input: unknown) => Promise<CallToolResult>,
+      handler: McpToolHandler,
       resourceUri: string,
     ): void {
       registerAppTool<StandardSchemaWithJSON, StandardSchemaWithJSON>(
@@ -171,12 +169,7 @@ function createRegistration(resources: readonly McpAppResource[]): McpAppRegistr
         name,
         {
           ...config,
-          _meta: {
-            ui: {
-              resourceUri,
-              visibility: ['model', 'app'],
-            },
-          },
+          _meta: appToolMeta(resourceUri),
         },
         handler,
       );

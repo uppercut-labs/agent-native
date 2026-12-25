@@ -4,7 +4,7 @@ For the general adoption path, begin with [adopt an existing site](adopt-existin
 This optional guide handles only a narrowly recognized static Astro configuration.
 
 The `@uppercut-labs/agent-native/init` entrypoint is available in the
-`1.4.1` package. There is no `agent-native init` executable; the separately published `agent-native-site` command handles reviewed public-content publication, not application retrofits. Use the E01 fixture to try the current
+`1.5.0` package. There is no `agent-native init` executable; the separately published `agent-native-site` command handles reviewed public-content publication, not application retrofits. Use the E01 fixture to try the current
 programmatic flow from a local package tarball:
 
 ```sh
@@ -74,8 +74,8 @@ using the [capability guide](capabilities-and-bindings.md), and use the
 
 After init, these steps remain yours:
 
-1. Install what you import: `@uppercut-labs/agent-native`, `zod@4.6.5` for the schema adapter,
-   and `@modelcontextprotocol/server@2.3.0` if you expose MCP ([installation](installation.md)).
+1. Install what you import: `@uppercut-labs/agent-native`, `zod@4.6.7` for the schema adapter,
+   and `@modelcontextprotocol/server@2.6.0` if you expose MCP ([installation](installation.md)).
 2. Define capabilities and bind them to reviewed application operations.
 3. Pass an authorization port on every execution, including public reads.
 4. Add and deploy the server route or Worker sidecar if you expose HTTP or MCP.

@@ -42,6 +42,24 @@ missing capability, unavailable or ambiguous binding, invalid input, denied auth
 authorization error, invalid output, and handler failure. Each failure includes a stable
 `DiagnosticObservation` without input, output, credentials, or exception text.
 
+## Errors for the caller
+
+An exception from a binding becomes `handler-failed`, and nothing from the exception reaches the caller. When the caller should know what went wrong, such as a missing record or a limit, throw a `CapabilityError`:
+
+~~~ts
+import { CapabilityError } from '@uppercut-labs/agent-native';
+
+throw new CapabilityError({
+  code: 'NO_GRANT',
+  message: 'This device needs a grant first. Create one, then try again.',
+  details: { status: 403 },
+});
+~~~
+
+The failure keeps the reason `handler-failed` and carries the error as `result.error`. Both MCP adapters return it as a tool error: the text is `NO_GRANT: This device needs…`, and `structuredContent.error` holds `code`, `message` and the fields of `details`. The HTTP, CLI and browser adapters still answer with their generic error.
+
+Everything in a `CapabilityError` is shown to the caller. Write the message yourself, or pass on one from a service whose errors are meant for that caller. Never wrap an unknown exception's text in it.
+
 ## Exact identity and explicit binding selection
 
 Run `npm run example:e11` at the repository root for an installed, executable
