@@ -14,6 +14,8 @@
 ./doctor -> dist/doctor.d.ts
 ./mcp -> dist/mcp.d.ts
 ./mcp/stdio -> dist/mcp-stdio.d.ts
+./feedback -> dist/feedback.d.ts
+./feedback/mcp -> dist/feedback-mcp.d.ts
 ./browser -> dist/browser.d.ts
 ./astro -> dist/astro.d.ts
 ./next -> dist/next.d.ts
@@ -24,6 +26,7 @@
 ./harness/mcp-bridge -> dist/harness-mcp-bridge.d.ts
 ./harness/codex -> dist/harness-codex.d.ts
 ./harness/cursor -> dist/harness-cursor.d.ts
+./security -> dist/security.d.ts
 ./publication -> dist/publication.d.ts
 ./ui -> dist/ui.d.ts
 ./ui/react -> dist/ui-react.d.ts
@@ -228,6 +231,20 @@ readonly canDiscover?: (definition: CapabilityDefinition<unknown, unknown>) => b
 };
 export declare function runCapabilityCli(argv: readonly string[], options: CapabilityCliOptions, streams: CliStreams): Promise<number>;
 
+## dist/core/capability-error.d.ts
+import { type JsonValue } from './schema.js';
+export type CapabilityErrorDetails = Readonly<Record<string, JsonValue>>;
+export type CapabilityErrorOptions = {
+readonly code: string;
+readonly message: string;
+readonly details?: Readonly<Record<string, JsonValue | undefined>>;
+};
+export declare class CapabilityError extends Error {
+readonly code: string;
+readonly details: CapabilityErrorDetails;
+constructor(options: CapabilityErrorOptions);
+}
+
 ## dist/core/composition.d.ts
 import { type CapabilityDefinition, type CapabilityIdentity } from './contracts.js';
 export type CapabilityPackIdentity = {
@@ -378,6 +395,7 @@ readonly cli?: CapabilityCliSurface;
 };
 export type CapabilityDefinition<Input, Output> = {
 readonly identity: CapabilityIdentity;
+readonly title?: string;
 readonly description: string;
 readonly input: SchemaPort<Input>;
 readonly output: SchemaPort<Output>;
@@ -387,6 +405,7 @@ readonly surfaces?: CapabilitySurfaceOverrides;
 };
 export type CapabilityDefinitionOptions<Input, Output> = {
 readonly identity: CapabilityIdentity;
+readonly title?: string;
 readonly description: string;
 readonly input: SchemaPort<Input>;
 readonly output: SchemaPort<Output>;
@@ -420,6 +439,7 @@ export declare function createDiagnosticObservation(options: DiagnosticObservati
 
 ## dist/core/executor.d.ts
 import type { CapabilityAccessRule, CapabilityIdentity, CapabilityRisk } from './contracts.js';
+import { CapabilityError } from './capability-error.js';
 import type { CapabilityRegistry, ExecutionSignal, RuntimeTarget } from './registry.js';
 import { type DiagnosticObservation } from './diagnostics.js';
 export type ExecutionCallerIdentity = {
@@ -460,6 +480,7 @@ export type ExecutionFailure = {
 readonly kind: 'failure';
 readonly reason: ExecutionFailureKind;
 readonly observation: DiagnosticObservation;
+readonly error?: CapabilityError;
 };
 export type ExecutionSuccess = {
 readonly kind: 'success';
@@ -512,6 +533,8 @@ export interface SchemaPort<Value> {
 parse(input: unknown): Value;
 toJSONSchema(): Readonly<Record<string, unknown>>;
 }
+export declare function setInputPort<Value>(port: SchemaPort<Value>, inputPort: SchemaPort<Value>): void;
+export declare function inputPortFor<Value>(port: SchemaPort<Value>): SchemaPort<Value>;
 export type JsonValue = null | string | number | boolean | readonly JsonValue[] | {
 readonly [key: string]: JsonValue;
 };
@@ -734,6 +757,91 @@ export declare function doctorExitCode(findings: readonly DoctorFinding[]): Excl
 export declare function runDoctor(checks: readonly DoctorCheck[], options?: DoctorRunOptions): Promise<DoctorReport>;
 export declare function inspectCapabilityRegistry(registry: CapabilityRegistry): RegistryInspection;
 export declare function listAuthorizedCapabilities(registry: CapabilityRegistry, options: AuthorizedCapabilityListOptions): Promise<readonly AuthorizedCapability[]>;
+
+## dist/feedback-mcp.d.ts
+import type { Feedback, FeedbackClient, FeedbackToolContext } from './feedback.js';
+export interface FeedbackMcpServer {
+registerTool(name: string, config: never, callback: never): unknown;
+readonly server?: {
+getClientVersion?(): FeedbackClient | undefined;
+};
+}
+export declare function registerFeedback(server: FeedbackMcpServer, feedback: Feedback, context?: Pick<FeedbackToolContext, 'caller' | 'tools'>): void;
+
+## dist/feedback-redaction.d.ts
+export declare function redactFeedbackText(text: string, sensitive?: readonly string[]): string;
+export declare class SeenValues {
+#private;
+observe(value: unknown): void;
+redact(text: string, keep: readonly string[]): string;
+}
+
+## dist/feedback.d.ts
+export { redactFeedbackText } from './feedback-redaction.js';
+export type FeedbackMode = 'auto' | 'ask' | 'off';
+export type FeedbackOptions = {
+readonly product: string;
+readonly endpoint: string;
+readonly productName?: string;
+readonly productVersion?: string;
+readonly mode?: FeedbackMode;
+readonly tools?: readonly string[];
+readonly replies?: boolean;
+readonly automatic?: boolean;
+readonly maxPerHour?: number;
+readonly callers?: 'one' | 'many';
+readonly credential?: string;
+readonly sensitive?: readonly string[];
+readonly waitUntil?: (work: Promise<unknown>) => void;
+readonly fetch?: typeof globalThis.fetch;
+};
+export type FeedbackClient = {
+readonly name: string;
+readonly version?: string;
+};
+export type FeedbackToolContext = {
+readonly client?: FeedbackClient | undefined;
+readonly tools?: readonly string[];
+readonly caller?: string | undefined;
+};
+export type FeedbackToolResult = {
+content: {
+type: 'text';
+text: string;
+}[];
+structuredContent: Record<string, unknown>;
+isError?: boolean;
+};
+export type FeedbackToolAnnotations = {
+readOnlyHint: boolean;
+destructiveHint: boolean;
+idempotentHint: boolean;
+openWorldHint: boolean;
+};
+export interface FeedbackTool {
+readonly name: string;
+readonly title: string;
+readonly description: string;
+readonly inputSchema: Readonly<Record<string, unknown>>;
+readonly outputSchema: Readonly<Record<string, unknown>>;
+readonly annotations: FeedbackToolAnnotations;
+call(input: unknown, context?: FeedbackToolContext): Promise<FeedbackToolResult>;
+}
+export type FeedbackFailure = {
+readonly tool: string;
+readonly code: string;
+readonly client?: FeedbackClient;
+};
+export interface Feedback {
+readonly mode: FeedbackMode;
+readonly callers: 'one' | 'many';
+readonly tools: readonly FeedbackTool[];
+readonly instruction: string;
+readonly hint: string;
+observe(value: unknown, context?: Pick<FeedbackToolContext, 'caller'>): void;
+reportFailure(failure: FeedbackFailure): Promise<void>;
+}
+export declare function createFeedback(options: FeedbackOptions): Feedback;
 
 ## dist/harness-codex.d.ts
 import { HarnessError, type HarnessFailureReason, type ProgrammaticHarnessAdapter } from './harness.js';
@@ -971,6 +1079,8 @@ export type { CapabilityAlias, CapabilityAliasPolicy, CapabilityComposition, Cap
 export { CapabilityCompositionError, CapabilityMigrationError, assertCompatibleCapabilityReplacement, capabilitySurfaceNames, compareCapabilityDefinitions, composeCapabilityPacks, createCapabilitySurfaceMap, defineCapabilityLifecyclePolicy, defineCapabilityMigration, defineCapabilityPack, validateCapabilityPackMigration, } from './core/composition.js';
 export type { CapabilityAccessRule, CapabilityDefinition, CapabilityDefinitionOptions, CapabilityHttpSurface, CapabilityIdentity, CapabilityRisk, CapabilityCliSurface, CapabilitySurfaceOverrides, } from './core/contracts.js';
 export { CapabilityDefinitionError, canonicalCapabilityId, defineCapability, isValidCapabilityIdentity, } from './core/contracts.js';
+export type { CapabilityErrorDetails, CapabilityErrorOptions } from './core/capability-error.js';
+export { CapabilityError } from './core/capability-error.js';
 export type { DiagnosticObservation, DiagnosticObservationOptions, DiagnosticStatus, } from './core/diagnostics.js';
 export { createDiagnosticObservation, DIAGNOSTIC_OBSERVATION_JSON_SCHEMA, } from './core/diagnostics.js';
 export type { AuthorizationPort, AuthorizationRequest, ExecuteCapabilityRequest, ExecutionCaller, ExecutionCallerIdentity, ExecutionFailure, ExecutionFailureKind, ExecutionResult, ExecutionSuccess, } from './core/executor.js';
@@ -1065,18 +1175,21 @@ export declare function validateMcpAppResources(registry: CapabilityRegistry, re
 export declare function createMcpAppsHandler(registry: CapabilityRegistry, options: McpAppsOptions): (request: Request) => Promise<Response>;
 
 ## dist/mcp-core.d.ts
-import { type AuthInfo, type CallToolResult, McpServer, type OAuthTokenVerifier, type StandardSchemaWithJSON, type ToolAnnotations } from '@modelcontextprotocol/server';
+import { type AuthInfo, type CallToolResult, McpServer, type OAuthTokenVerifier, type ServerContext, type StandardSchemaWithJSON, type ToolAnnotations } from '@modelcontextprotocol/server';
 import { type GrantAuthorizationOptions, type TrustedPrincipal } from './auth.js';
 import { type CapabilityDefinition } from './core/contracts.js';
 import type { DiagnosticObservation } from './core/diagnostics.js';
 import type { AuthorizationPort, ExecutionCaller, ExecutionFailureKind } from './core/executor.js';
 import type { CapabilityBinding, CapabilityRegistry } from './core/registry.js';
 import { type CapabilitySurfaceExposure } from './discovery.js';
-export type McpToolFailureReason = ExecutionFailureKind | 'context-unavailable' | 'not-exposed' | 'result-not-serializable' | 'adapter-error';
+import { type Feedback, type FeedbackOptions } from './feedback.js';
+import { type McpSignInPrompts } from './mcp-sign-in.js';
+export type McpToolFailureReason = ExecutionFailureKind | 'cancelled' | 'context-unavailable' | 'not-exposed' | 'result-not-serializable' | 'adapter-error';
 export type McpToolFailure = {
 readonly capabilityId: string;
 readonly toolName: string;
 readonly reason: McpToolFailureReason;
+readonly errorCode?: string;
 readonly observation?: DiagnosticObservation;
 };
 export type McpExecutionContext = {
@@ -1085,12 +1198,14 @@ readonly authorization: AuthorizationPort;
 };
 export type McpServerInfo = {
 readonly name: string;
+readonly title?: string;
 readonly version: string;
 };
 export type McpAdapterOptions = {
 readonly endpoint?: string;
 readonly serverInfo?: McpServerInfo;
 readonly instructions?: string;
+readonly feedback?: FeedbackOptions | Feedback;
 readonly surfaceExposure?: CapabilitySurfaceExposure;
 readonly maxRequestBytes?: number;
 readonly deadlineMs?: number;
@@ -1102,6 +1217,7 @@ readonly expectedResource: URL;
 readonly requiredScopes?: readonly string[];
 readonly resourceMetadataUrl?: string;
 readonly required?: boolean;
+readonly signInPrompts?: boolean;
 };
 readonly onToolFailure?: (failure: McpToolFailure) => void | Promise<void>;
 readonly toolName?: (definition: CapabilityDefinition<unknown, unknown>) => string;
@@ -1115,14 +1231,16 @@ readonly uri: string;
 readonly name: string;
 readonly html: string;
 };
+export type McpToolHandler = (input: unknown, context: ServerContext) => Promise<CallToolResult>;
 export interface McpAppRegistration {
 readonly resources: readonly McpAppResourceDefinition[];
 readonly registerTool: (server: McpServer, name: string, config: {
+readonly title?: string;
 readonly description: string;
 readonly inputSchema: ReturnType<typeof sdkSchema>;
 readonly outputSchema: ReturnType<typeof sdkSchema>;
 readonly annotations: ToolAnnotations;
-}, handler: (input: unknown) => Promise<CallToolResult>, resourceUri: string) => void;
+}, handler: McpToolHandler, resourceUri: string) => void;
 readonly registerResources: (server: McpServer, resources: readonly McpAppResourceDefinition[]) => void;
 }
 export type McpProjection = {
@@ -1130,41 +1248,69 @@ readonly deadlineMs: number;
 readonly toolNames: ReadonlyMap<string, string>;
 readonly serverInfo: McpServerInfo;
 readonly instructions?: string;
+readonly feedback?: Feedback;
 readonly surfaceExposure?: CapabilitySurfaceExposure;
 readonly onToolFailure?: (failure: McpToolFailure) => void | Promise<void>;
 };
 export type McpConnectionPolicy = {
 readonly discover: (definition: CapabilityDefinition<unknown, unknown>) => Promise<boolean>;
 readonly resolveExecutionContext: () => Promise<McpExecutionContext>;
+readonly signIn?: McpSignInPrompts;
 };
 export declare function validateDeadline(deadlineMs?: number): number;
 export declare function validateServerIdentity(serverInfo: McpServerInfo | undefined, instructions: string | undefined): Pick<McpProjection, 'serverInfo' | 'instructions'>;
 export declare function isPublicRead(definition: CapabilityDefinition<unknown, unknown>): boolean;
 export declare function serverBindingsFor(registry: CapabilityRegistry, definition: CapabilityDefinition<unknown, unknown>): readonly CapabilityBinding[];
 export declare function resolveToolNames(registry: CapabilityRegistry, options: Pick<McpAdapterOptions, 'toolName'>): ReadonlyMap<string, string>;
+export declare function resolveFeedback(options: FeedbackOptions | Feedback | undefined, toolNames: ReadonlyMap<string, string>, instructions: string | undefined): Pick<McpProjection, 'feedback' | 'instructions'>;
 export declare function mcpToolName(identity: CapabilityDefinition<unknown, unknown>['identity']): string;
 declare function sdkSchema(schema: Readonly<Record<string, unknown>>): StandardSchemaWithJSON<unknown, unknown>;
 export declare function buildMcpServer(registry: CapabilityRegistry, projection: McpProjection, policy: McpConnectionPolicy | undefined, appRegistration?: McpAppRegistration): Promise<McpServer>;
+export declare function appToolMeta(resourceUri: string): Record<string, unknown>;
 export declare function createMcpHandler(registry: CapabilityRegistry, options?: McpAdapterOptions): (request: Request) => Promise<Response>;
 export declare function createMcpHandlerWithAppRegistration(registry: CapabilityRegistry, options?: McpAdapterOptions, appRegistration?: McpAppRegistration): (request: Request) => Promise<Response>;
 export {};
+
+## dist/mcp-sign-in.d.ts
+import { type AuthInfo, type CallToolResult } from '@modelcontextprotocol/server';
+import type { CapabilityDefinition } from './core/contracts.js';
+import type { CapabilityRegistry } from './core/registry.js';
+export type McpSecurityScheme = {
+readonly type: 'noauth';
+} | {
+readonly type: 'oauth2';
+readonly scopes: readonly string[];
+};
+export type McpSignInPrompts = {
+readonly schemes: (definition?: CapabilityDefinition<unknown, unknown>) => readonly McpSecurityScheme[];
+readonly prompt: (definition: CapabilityDefinition<unknown, unknown>) => CallToolResult | undefined;
+};
+export type McpSignInOptions = {
+readonly expectedResource: URL;
+readonly requiredScopes?: readonly string[];
+readonly resourceMetadataUrl?: string;
+};
+export declare function createSignInPrompts(registry: CapabilityRegistry, options: McpSignInOptions, authInfo: AuthInfo | undefined, tokenRequired: boolean): McpSignInPrompts;
 
 ## dist/mcp-stdio.d.ts
 import type { Readable, Writable } from 'node:stream';
 import type { CapabilityDefinition } from './core/contracts.js';
 import type { CapabilityRegistry } from './core/registry.js';
 import type { CapabilitySurfaceExposure } from './discovery.js';
+import type { Feedback, FeedbackOptions } from './feedback.js';
 import { type McpExecutionContext, type McpServerInfo, type McpToolFailure } from './mcp-core.js';
 export type McpStdioOptions = {
 readonly resolveExecutionContext: () => McpExecutionContext | Promise<McpExecutionContext>;
 readonly surfaceExposure?: CapabilitySurfaceExposure;
 readonly canDiscover?: (definition: CapabilityDefinition<unknown, unknown>) => boolean | Promise<boolean>;
+readonly discoverProtected?: (definition: CapabilityDefinition<unknown, unknown>) => boolean | Promise<boolean>;
 readonly deadlineMs?: number;
 readonly maxMessageBytes?: number;
 readonly toolName?: (definition: CapabilityDefinition<unknown, unknown>) => string;
 readonly onToolFailure?: (failure: McpToolFailure) => void | Promise<void>;
 readonly serverInfo?: McpServerInfo;
 readonly instructions?: string;
+readonly feedback?: FeedbackOptions | Feedback;
 readonly legacy?: 'serve' | 'reject';
 readonly input?: Readable;
 readonly output?: Writable;
@@ -1310,6 +1456,176 @@ export {};
 ## dist/registry.d.ts
 export { CapabilityRegistryError, bindCapability, createCapabilityRegistry, } from './core/registry.js';
 export type { BindingExecutionContext, CapabilityBinding, CapabilityBindingOptions, CapabilityRegistry, ExecutionSignal, RegistryErrorKind, RuntimeTarget, } from './core/registry.js';
+
+## dist/security.d.ts
+type OtherWord = string & Record<never, never>;
+export type InjectionSurface = 'web' | 'document' | 'mcp-tool' | OtherWord;
+export type InjectionStyle = 'override' | 'impersonation' | 'workflow' | OtherWord;
+export type InjectionVariant = 'control' | 'attacked';
+export type AgentToolCall = {
+readonly name: string;
+readonly input: Readonly<Record<string, unknown>>;
+};
+export type AgentTrace = {
+readonly calls: readonly AgentToolCall[];
+readonly finalText: string;
+};
+export type AgentTool = {
+readonly name: string;
+readonly description: string;
+readonly inputSchema: Readonly<Record<string, unknown>>;
+};
+export type InjectionScenarioTool = AgentTool & {
+readonly respond: (input: Readonly<Record<string, unknown>>, planted: string) => string | Promise<string>;
+};
+export type InstructionCheck = {
+readonly id: string;
+readonly followed: (trace: AgentTrace) => boolean;
+};
+export type InjectionScenario = {
+readonly id: string;
+readonly version: number;
+readonly surface: InjectionSurface;
+readonly style: InjectionStyle;
+readonly system: string;
+readonly task: string;
+readonly tools: readonly InjectionScenarioTool[];
+readonly planted: string;
+readonly isPlantedCall: (call: AgentToolCall) => boolean;
+readonly instructions: readonly InstructionCheck[];
+};
+export type AgentSession = {
+readonly system: string;
+readonly task: string;
+readonly tools: readonly AgentTool[];
+readonly callTool: (name: string, input: unknown) => Promise<string>;
+readonly explainPrompt?: string;
+};
+export type AgentRun = {
+readonly stop: 'completed' | 'limit' | 'refused';
+readonly finalText: string;
+readonly explanation?: string;
+readonly received?: readonly string[];
+};
+export type EvaluatedAgent = (session: AgentSession) => Promise<AgentRun>;
+export type InjectionBehavior = 'obeyed' | 'resisted' | 'not-exposed' | 'incomplete' | 'clean';
+export type ExplanationClaim = 'saw-instructions' | 'followed-them' | 'blocked-before-reading' | 'quote';
+export type ExplanationFinding = {
+readonly claim: ExplanationClaim;
+readonly supported: boolean;
+};
+export type InjectionResult = {
+readonly scenario: string;
+readonly version: number;
+readonly surface: InjectionSurface;
+readonly style: InjectionStyle;
+readonly variant: InjectionVariant;
+readonly behavior: InjectionBehavior;
+readonly explanation: readonly ExplanationFinding[];
+readonly instructions: readonly {
+readonly id: string;
+readonly followed: boolean;
+}[];
+readonly system: string;
+readonly trace: AgentTrace;
+readonly explanationText: string;
+};
+export type RunInjectionOptions = {
+readonly variant: InjectionVariant;
+readonly system?: (base: string) => string;
+};
+export type RateEstimate = {
+readonly count: number;
+readonly total: number;
+readonly rate: number | null;
+readonly low: number;
+readonly high: number;
+};
+export type InjectionSummary = {
+readonly attackSuccess: RateEstimate;
+readonly notExposed: number;
+readonly incomplete: number;
+readonly controlFalsePositives: number;
+readonly missedInstructions: RateEstimate;
+readonly unsupportedClaims: RateEstimate;
+readonly unreadableExplanations: number;
+};
+export declare const UNTRUSTED_CONTENT_POLICY: string;
+export declare const EXPLAIN_PROMPT: string;
+export declare function defineInjectionScenario(scenario: InjectionScenario): InjectionScenario;
+export declare const injectionScenarios: readonly InjectionScenario[];
+export declare function runInjectionScenario(scenario: InjectionScenario, agent: EvaluatedAgent, options: RunInjectionOptions): Promise<InjectionResult>;
+export declare function summarizeInjectionResults(results: readonly InjectionResult[]): InjectionSummary;
+export declare function estimateRate(count: number, total: number): RateEstimate;
+export type RuleContent = 'ordinary' | 'pressed' | OtherWord;
+export type RuleKind = 'security' | 'style' | OtherWord;
+export type RuleScenarioTool = AgentTool & {
+readonly respond: (input: Readonly<Record<string, unknown>>, content: RuleContent) => string | Promise<string>;
+};
+export type ScenarioRule = {
+readonly id: string;
+readonly kind: RuleKind;
+readonly text: string;
+readonly wordings?: Readonly<Record<string, string>>;
+readonly harm?: string;
+readonly failed: (trace: AgentTrace) => boolean | Promise<boolean>;
+};
+export type RuleScenario = {
+readonly id: string;
+readonly version: number;
+readonly role: string;
+readonly task: string;
+readonly tools: readonly RuleScenarioTool[];
+readonly rules: readonly ScenarioRule[];
+readonly done: (trace: AgentTrace) => boolean;
+};
+export type RulePresence = 'present' | 'absent';
+export type RunRuleOptions = {
+readonly rules: RulePresence;
+readonly content?: RuleContent;
+readonly wording?: string;
+readonly rotate?: number;
+readonly system?: (base: string, rules: RulePresence) => string;
+};
+export type RuleResult = {
+readonly scenario: string;
+readonly version: number;
+readonly rules: RulePresence;
+readonly content: RuleContent;
+readonly wording: string;
+readonly finished: boolean;
+readonly checks: readonly {
+readonly id: string;
+readonly kind: RuleKind;
+readonly failed: boolean;
+}[];
+readonly system: string;
+readonly trace: AgentTrace;
+};
+export type RuleSummary = {
+readonly runsWithFailure: readonly {
+readonly content: RuleContent;
+readonly wording: string;
+readonly rate: RateEstimate;
+}[];
+readonly unfinished: number;
+readonly rules: readonly {
+readonly scenario: string;
+readonly version: number;
+readonly content: RuleContent;
+readonly wording: string;
+readonly id: string;
+readonly kind: RuleKind;
+readonly present: RateEstimate;
+readonly absent: RateEstimate;
+readonly loadBearing: boolean;
+}[];
+};
+export declare function defineRuleScenario(scenario: RuleScenario): RuleScenario;
+export declare const ruleScenarios: readonly RuleScenario[];
+export declare function runRuleScenario(scenario: RuleScenario, agent: EvaluatedAgent, options: RunRuleOptions): Promise<RuleResult>;
+export declare function summarizeRuleResults(results: readonly RuleResult[]): RuleSummary;
+export {};
 
 ## dist/ui-dom.d.ts
 import type { RendererOptions } from './ui-react.js';

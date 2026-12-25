@@ -8,7 +8,7 @@ For a public read, install the server peer and the server-boundary marker, and i
 client in development for protocol verification:
 
 ```sh
-npm install @modelcontextprotocol/server@2.3.0 server-only@0.0.1
+npm install @modelcontextprotocol/server@2.6.0 server-only@0.0.1
 npm install --save-dev @modelcontextprotocol/client@2.3.0
 ```
 

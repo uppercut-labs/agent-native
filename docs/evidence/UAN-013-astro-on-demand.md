@@ -17,7 +17,7 @@ requires all three unrelated human pages under `dist/client` while the protocol 
 
 The sample album capability is intentionally marked `access: public`. Its description, input/output
 schemas, HTTP OpenAPI operation, and MCP tool listing are therefore public metadata. For this local
-fixture only, the shared execution-context resolver requires `Bearer e02-local-fixture`; both HTTP
+fixture only, the shared execution-context resolver requires the fixture bearer value from the E02 example; both HTTP
 and MCP reject anonymous invocation. This tests invocation authorization parity without claiming
 protected discovery or production identity. The bearer value is public fixture data.
 

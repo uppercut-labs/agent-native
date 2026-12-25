@@ -17,6 +17,8 @@ From 1.0.0, Agent Native follows [semantic versioning](https://semver.org/) for 
 | `@uppercut-labs/agent-native/http` | Public-read HTTP and OpenAPI |
 | `@uppercut-labs/agent-native/mcp` | Remote MCP over Streamable HTTP |
 | `@uppercut-labs/agent-native/mcp/stdio` | Local MCP over stdio (since 1.4.0) |
+| `@uppercut-labs/agent-native/feedback` | Feedback tools and redaction (since 1.5.0) |
+| `@uppercut-labs/agent-native/feedback/mcp` | Registers the feedback tools on an SDK `McpServer` (since 1.5.0) |
 | `@uppercut-labs/agent-native/cli` | Application-owned CLI runner and result schema |
 | `@uppercut-labs/agent-native/browser` | WebMCP registration; the browser API it targets is still a draft |
 | `@uppercut-labs/agent-native/mcp-apps` | MCP Apps extension; no commercial host rendering is verified |
@@ -26,6 +28,7 @@ From 1.0.0, Agent Native follows [semantic versioning](https://semver.org/) for 
 | `@uppercut-labs/agent-native/init` | Narrow existing-project init |
 | `@uppercut-labs/agent-native/doctor` | Diagnostics checks and report format |
 | `@uppercut-labs/agent-native/publication` | Reviewed public-site projections and publication planning (since 1.1.0); separate `agent-native-site` CLI |
+| `@uppercut-labs/agent-native/security` | Rule and prompt-injection scenarios, runners and scoring (since 1.5.0). A changed scenario gets a new `version`. A minor release may add scenarios, behaviors and explanation claims |
 | `@uppercut-labs/agent-native/harness` | Provider-neutral harness contracts |
 | `@uppercut-labs/agent-native/harness/mcp-bridge` | Loopback MCP bridge |
 | `@uppercut-labs/agent-native/harness/codex` | Local Codex app-server adapter |

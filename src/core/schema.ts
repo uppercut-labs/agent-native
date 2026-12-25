@@ -3,6 +3,19 @@ export interface SchemaPort<Value> {
   toJSONSchema(): Readonly<Record<string, unknown>>;
 }
 
+// Kept beside the port, not on it: a port that wraps another one with `{ ...port, parse }` must
+// keep its own `parse`.
+const inputPorts: WeakMap<object, unknown> = new WeakMap();
+
+/** Registers the port that describes what a caller may send, when `port` describes the result. */
+export function setInputPort<Value>(port: SchemaPort<Value>, inputPort: SchemaPort<Value>): void {
+  inputPorts.set(port, inputPort);
+}
+
+export function inputPortFor<Value>(port: SchemaPort<Value>): SchemaPort<Value> {
+  return (inputPorts.get(port) as SchemaPort<Value> | undefined) ?? port;
+}
+
 export type JsonValue =
   | null
   | string

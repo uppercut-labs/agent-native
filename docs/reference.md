@@ -3,7 +3,7 @@
 This page is generated from [package.json](../package.json) and the
 [CLI parser](https://github.com/uppercut-labs/agent-native/blob/main/src/cli.ts). Run `node docs-site/reference.mjs` after changing those
 sources. `npm run docs:check` fails if this page drifts. Agent Native
-`1.4.1`. Every entry point and its stability guarantee are listed in [stability](stability.md).
+`1.5.0`. Every entry point and its stability guarantee are listed in [stability](stability.md).
 
 ## Typed package entrypoints
 
@@ -22,6 +22,8 @@ sources. `npm run docs:check` fails if this page drifts. Agent Native
 | `@uppercut-labs/agent-native/doctor` | `./dist/doctor.d.ts` | `./dist/doctor.js` |
 | `@uppercut-labs/agent-native/mcp` | `./dist/mcp.d.ts` | `./dist/mcp.js` |
 | `@uppercut-labs/agent-native/mcp/stdio` | `./dist/mcp-stdio.d.ts` | `./dist/mcp-stdio.js` |
+| `@uppercut-labs/agent-native/feedback` | `./dist/feedback.d.ts` | `./dist/feedback.js` |
+| `@uppercut-labs/agent-native/feedback/mcp` | `./dist/feedback-mcp.d.ts` | `./dist/feedback-mcp.js` |
 | `@uppercut-labs/agent-native/browser` | `./dist/browser.d.ts` | `./dist/browser.js` |
 | `@uppercut-labs/agent-native/astro` | `./dist/astro.d.ts` | `./dist/astro.js` |
 | `@uppercut-labs/agent-native/next` | `./dist/next.d.ts` | `./dist/next.js` |
@@ -32,6 +34,7 @@ sources. `npm run docs:check` fails if this page drifts. Agent Native
 | `@uppercut-labs/agent-native/harness/mcp-bridge` | `./dist/harness-mcp-bridge.d.ts` | `./dist/harness-mcp-bridge.js` |
 | `@uppercut-labs/agent-native/harness/codex` | `./dist/harness-codex.d.ts` | `./dist/harness-codex.js` |
 | `@uppercut-labs/agent-native/harness/cursor` | `./dist/harness-cursor.d.ts` | `./dist/harness-cursor.js` |
+| `@uppercut-labs/agent-native/security` | `./dist/security.d.ts` | `./dist/security.js` |
 | `@uppercut-labs/agent-native/publication` | `./dist/publication.d.ts` | `./dist/publication.js` |
 | `@uppercut-labs/agent-native/ui` | `./dist/ui.d.ts` | `./dist/ui.js` |
 | `@uppercut-labs/agent-native/ui/react` | `./dist/ui-react.d.ts` | `./dist/ui-react.js` |
@@ -122,6 +125,11 @@ export type McpAdapterOptions = {
   readonly serverInfo?: McpServerInfo;
   // Usage guidance returned to the client with the server's identity.
   readonly instructions?: string;
+  // Adds a send_feedback tool that posts to the application's own feedback service. It is not a
+  // capability: every client that can list tools sees it, and grants do not apply to it.
+  // Pass a `createFeedback` result made with `callers: 'many'` when the handler is built for each
+  // request, so that limits and seen names outlive it.
+  readonly feedback?: FeedbackOptions | Feedback;
   readonly surfaceExposure?: CapabilitySurfaceExposure;
   readonly maxRequestBytes?: number;
   readonly deadlineMs?: number;
@@ -143,6 +151,13 @@ export type McpAdapterOptions = {
     // true when no capability is a public read, so hosts are prompted to authenticate instead of
     // receiving an empty tool list.
     readonly required?: boolean;
+    /**
+     * For hosts that ask for sign-in from a tool result, such as ChatGPT. Listed tools declare
+     * their scopes in `securitySchemes`, and calling a protected tool that the token's scopes do
+     * not cover returns a `mcp/www_authenticate` challenge. That confirms to a caller who knows
+     * the tool's name that it exists; it is still not listed and does not run.
+     */
+    readonly signInPrompts?: boolean;
   };
   // Operator hook for tool calls that end in an error. It runs after the response is decided;
   // a throwing or rejecting hook is ignored.

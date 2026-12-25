@@ -178,7 +178,7 @@ two turns, resume through a new adapter, cancellation, double close, unsupported
 features, startup failure against run failure, a stream ending without a result,
 raw-field and API-key exclusion, a missing workspace, missing cloud configuration and
 mismatched agent ids. The same module types were checked structurally against the published
-`@cursor/sdk` 1.5.5 declarations. `npm run check:portability` imports the export from a
+`@cursor/sdk` 1.5.5 and 1.7.0 declarations. `npm run check:portability` imports the export from a
 fresh consumer without the SDK and checks the missing-SDK message.
 
 The local live proof passed on 2026-12-06 with `composer-2.5` (standard variant, `fast=false`)

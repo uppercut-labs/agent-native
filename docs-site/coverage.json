@@ -209,6 +209,22 @@
         "expected": "Hidden save tools are refused and local edits remain."
       },
       "requirements": ["R08", "R22"]
+    },
+    {
+      "id": "E14",
+      "feature": "MCP connector with a launcher and a plugin",
+      "project": "examples/e14-mcp-connector/project",
+      "script": "example:e14",
+      "source": "examples/e14-mcp-connector/project/src/notes.mjs",
+      "readme": "examples/e14-mcp-connector/project/README.md",
+      "guide": "docs/connectors.md",
+      "evidence": "docs/evidence/UAN-041-mcp-connector.md",
+      "negative": {
+        "test": "examples/e14-mcp-connector/project/test/connector.test.mjs",
+        "probe": "a read-only sign-in is asked for the write scope and saves nothing",
+        "expected": "The write tool returns a scope challenge and no note is saved."
+      },
+      "requirements": ["R08"]
     }
   ],
   "agentResources": {

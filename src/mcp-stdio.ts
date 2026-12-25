@@ -14,6 +14,7 @@ import { createCapabilitySurfaceMap } from './core/composition.js';
 import type { CapabilityDefinition } from './core/contracts.js';
 import type { CapabilityRegistry } from './core/registry.js';
 import type { CapabilitySurfaceExposure } from './discovery.js';
+import type { Feedback, FeedbackOptions } from './feedback.js';
 import {
   buildMcpServer,
   isPublicRead,
@@ -22,6 +23,7 @@ import {
   type McpProjection,
   type McpServerInfo,
   type McpToolFailure,
+  resolveFeedback,
   resolveToolNames,
   validateDeadline,
   validateServerIdentity,
@@ -38,8 +40,16 @@ export type McpStdioOptions = {
    */
   readonly resolveExecutionContext: () => McpExecutionContext | Promise<McpExecutionContext>;
   readonly surfaceExposure?: CapabilitySurfaceExposure;
-  // Narrows the listed public reads. It cannot list anything that is not a public read.
+  // Narrows the listed public reads. Everything else needs discoverProtected.
   readonly canDiscover?: (
+    definition: CapabilityDefinition<unknown, unknown>,
+  ) => boolean | Promise<boolean>;
+  /**
+   * Lists a protected read, a write or a destructive capability when it returns true. Without it,
+   * only public reads are listed. A destructive capability also needs its surfaceExposure entry.
+   * Listing grants nothing: resolveExecutionContext still authorizes every call.
+   */
+  readonly discoverProtected?: (
     definition: CapabilityDefinition<unknown, unknown>,
   ) => boolean | Promise<boolean>;
   readonly deadlineMs?: number;
@@ -49,6 +59,9 @@ export type McpStdioOptions = {
   readonly onToolFailure?: (failure: McpToolFailure) => void | Promise<void>;
   readonly serverInfo?: McpServerInfo;
   readonly instructions?: string;
+  // Adds a send_feedback tool that posts to the application's own feedback service. It is not a
+  // capability, so the discovery rules do not apply to it.
+  readonly feedback?: FeedbackOptions | Feedback;
   // 'serve' (default) answers clients that open with the 2025 initialize handshake; 'reject'
   // accepts only 2026-07-28 envelope clients.
   readonly legacy?: 'serve' | 'reject';
@@ -102,7 +115,9 @@ function validateMaxMessageBytes(value: number = DEFAULT_MAX_MESSAGE_BYTES): num
 function stdioConnectionPolicy(options: McpStdioOptions): McpConnectionPolicy {
   return {
     discover: async (candidate: CapabilityDefinition<unknown, unknown>): Promise<boolean> =>
-      isPublicRead(candidate) && ((await options.canDiscover?.(candidate)) ?? true),
+      isPublicRead(candidate)
+        ? ((await options.canDiscover?.(candidate)) ?? true)
+        : (await options.discoverProtected?.(candidate)) === true,
     resolveExecutionContext: async (): Promise<McpExecutionContext> =>
       await options.resolveExecutionContext(),
   };
@@ -123,10 +138,12 @@ export function serveMcpStdio(
     throw new TypeError("legacy must be 'serve' or 'reject'");
   }
   createCapabilitySurfaceMap(registry.definitions);
+  const toolNames: ReadonlyMap<string, string> = resolveToolNames(registry, options);
   const projection: McpProjection = {
     deadlineMs: validateDeadline(options.deadlineMs),
-    toolNames: resolveToolNames(registry, options),
+    toolNames,
     ...validateServerIdentity(options.serverInfo, options.instructions),
+    ...resolveFeedback(options.feedback, toolNames, options.instructions),
     ...(options.surfaceExposure === undefined ? {} : { surfaceExposure: options.surfaceExposure }),
     ...(options.onToolFailure === undefined ? {} : { onToolFailure: options.onToolFailure }),
   };

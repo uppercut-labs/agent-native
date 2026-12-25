@@ -3,11 +3,14 @@ import {
   type CallToolResult,
   createMcpHandler as createOfficialMcpHandler,
   fromJsonSchema,
+  type Implementation,
   type JsonSchemaType,
   type McpRequestContext,
   McpServer,
   type OAuthTokenVerifier,
   requireBearerAuth,
+  type ServerContext,
+  type Tool,
   type StandardSchemaWithJSON,
   type ToolAnnotations,
 } from '@modelcontextprotocol/server';
@@ -19,6 +22,7 @@ import {
   type TrustedPrincipal,
 } from './auth.js';
 import { assertNever } from './core/assert-never.js';
+import type { CapabilityError } from './core/capability-error.js';
 import { capabilitySurfaceNames, createCapabilitySurfaceMap } from './core/composition.js';
 import {
   type CapabilityDefinition,
@@ -30,6 +34,7 @@ import type {
   AuthorizationPort,
   AuthorizationRequest,
   ExecutionCaller,
+  ExecutionFailure,
   ExecutionFailureKind,
   ExecutionResult,
 } from './core/executor.js';
@@ -41,6 +46,12 @@ import {
   type DiscoveryDecision,
   isDestructiveCapabilityExposed,
 } from './discovery.js';
+import { createFeedback, type Feedback, type FeedbackOptions } from './feedback.js';
+import {
+  createSignInPrompts,
+  type McpSecurityScheme,
+  type McpSignInPrompts,
+} from './mcp-sign-in.js';
 import { PACKAGE_VERSION } from './package-version.js';
 
 const DEFAULT_ENDPOINT: '/mcp' = '/mcp';
@@ -50,6 +61,8 @@ const DEFAULT_DEADLINE_MS: number = 10_000;
 const MAX_DEADLINE_MS: number = 300_000;
 // MCP 2025-11-25 tool names: 1 to 128 characters of ASCII letters, digits, underscore, hyphen and dot.
 const TOOL_NAME_PATTERN: RegExp = /^[A-Za-z0-9_.-]{1,128}$/;
+// A remote handler serves many people, so it may send more feedback than a local server.
+const REMOTE_FEEDBACK_PER_HOUR: number = 60;
 
 /**
  * Why a tool call returned an error. Executor reasons come from the shared executor;
@@ -57,6 +70,7 @@ const TOOL_NAME_PATTERN: RegExp = /^[A-Za-z0-9_.-]{1,128}$/;
  */
 export type McpToolFailureReason =
   | ExecutionFailureKind
+  | 'cancelled'
   | 'context-unavailable'
   | 'not-exposed'
   | 'result-not-serializable'
@@ -66,6 +80,8 @@ export type McpToolFailure = {
   readonly capabilityId: string;
   readonly toolName: string;
   readonly reason: McpToolFailureReason;
+  /** The code of the `CapabilityError` the binding threw. */
+  readonly errorCode?: string;
   readonly observation?: DiagnosticObservation;
 };
 
@@ -77,6 +93,8 @@ export type McpExecutionContext = {
 /** The name and version a client sees in the server's initialize or discover result. */
 export type McpServerInfo = {
   readonly name: string;
+  /** The name shown to people. Clients fall back to `name`. */
+  readonly title?: string;
   readonly version: string;
 };
 
@@ -86,6 +104,11 @@ export type McpAdapterOptions = {
   readonly serverInfo?: McpServerInfo;
   // Usage guidance returned to the client with the server's identity.
   readonly instructions?: string;
+  // Adds a send_feedback tool that posts to the application's own feedback service. It is not a
+  // capability: every client that can list tools sees it, and grants do not apply to it.
+  // Pass a `createFeedback` result made with `callers: 'many'` when the handler is built for each
+  // request, so that limits and seen names outlive it.
+  readonly feedback?: FeedbackOptions | Feedback;
   readonly surfaceExposure?: CapabilitySurfaceExposure;
   readonly maxRequestBytes?: number;
   readonly deadlineMs?: number;
@@ -107,6 +130,13 @@ export type McpAdapterOptions = {
     // true when no capability is a public read, so hosts are prompted to authenticate instead of
     // receiving an empty tool list.
     readonly required?: boolean;
+    /**
+     * For hosts that ask for sign-in from a tool result, such as ChatGPT. Listed tools declare
+     * their scopes in `securitySchemes`, and calling a protected tool that the token's scopes do
+     * not cover returns a `mcp/www_authenticate` challenge. That confirms to a caller who knows
+     * the tool's name that it exists; it is still not listed and does not run.
+     */
+    readonly signInPrompts?: boolean;
   };
   // Operator hook for tool calls that end in an error. It runs after the response is decided;
   // a throwing or rejecting hook is ignored.
@@ -132,18 +162,21 @@ export type McpAppResourceDefinition = {
   readonly html: string;
 };
 
+export type McpToolHandler = (input: unknown, context: ServerContext) => Promise<CallToolResult>;
+
 export interface McpAppRegistration {
   readonly resources: readonly McpAppResourceDefinition[];
   readonly registerTool: (
     server: McpServer,
     name: string,
     config: {
+      readonly title?: string;
       readonly description: string;
       readonly inputSchema: ReturnType<typeof sdkSchema>;
       readonly outputSchema: ReturnType<typeof sdkSchema>;
       readonly annotations: ToolAnnotations;
     },
-    handler: (input: unknown) => Promise<CallToolResult>,
+    handler: McpToolHandler,
     resourceUri: string,
   ) => void;
   readonly registerResources: (
@@ -178,6 +211,7 @@ function validateEndpoint(value: string = DEFAULT_ENDPOINT): string {
 }
 
 type McpToolConfig = {
+  title?: string;
   description: string;
   inputSchema: StandardSchemaWithJSON<unknown, unknown>;
   outputSchema: StandardSchemaWithJSON<unknown, unknown>;
@@ -200,6 +234,7 @@ export type McpProjection = {
   readonly toolNames: ReadonlyMap<string, string>;
   readonly serverInfo: McpServerInfo;
   readonly instructions?: string;
+  readonly feedback?: Feedback;
   readonly surfaceExposure?: CapabilitySurfaceExposure;
   readonly onToolFailure?: (failure: McpToolFailure) => void | Promise<void>;
 };
@@ -210,12 +245,14 @@ export type McpConnectionPolicy = {
   // Resolves the caller and authorization for one tool call. A rejection makes the call fail
   // as context-unavailable.
   readonly resolveExecutionContext: () => Promise<McpExecutionContext>;
+  readonly signIn?: McpSignInPrompts;
 };
 
 type ToolTextContent = { type: 'text'; text: string };
 
 type ToolErrorResult = {
   content: ToolTextContent[];
+  structuredContent?: { error: Record<string, unknown> };
   isError: boolean;
 };
 
@@ -294,6 +331,12 @@ export function validateServerIdentity(
   ) {
     throw new TypeError('serverInfo needs a non-empty name and version');
   }
+  if (
+    serverInfo?.title !== undefined &&
+    (typeof serverInfo.title !== 'string' || serverInfo.title.trim() === '')
+  ) {
+    throw new TypeError('serverInfo.title must be a non-empty string');
+  }
   if (instructions !== undefined && typeof instructions !== 'string') {
     throw new TypeError('instructions must be a string');
   }
@@ -301,7 +344,11 @@ export function validateServerIdentity(
     serverInfo:
       serverInfo === undefined
         ? { name: 'uppercut-agent-native', version: PACKAGE_VERSION }
-        : { name: serverInfo.name, version: serverInfo.version },
+        : {
+            name: serverInfo.name,
+            ...(serverInfo.title === undefined ? {} : { title: serverInfo.title }),
+            version: serverInfo.version,
+          },
     ...(instructions === undefined ? {} : { instructions }),
   };
 }
@@ -342,6 +389,65 @@ export function resolveToolNames(
   return names;
 }
 
+function isFeedback(value: FeedbackOptions | Feedback): value is Feedback {
+  return 'observe' in value;
+}
+
+// A remote handler answers different people, so nothing one of them did may show to another.
+function remoteFeedback(
+  options: FeedbackOptions | Feedback | undefined,
+): FeedbackOptions | Feedback | undefined {
+  if (options === undefined) return undefined;
+  if (!isFeedback(options)) {
+    return { maxPerHour: REMOTE_FEEDBACK_PER_HOUR, ...options, callers: 'many' };
+  }
+  if (options.callers !== 'many') {
+    throw new TypeError("feedback for a remote handler must be created with callers: 'many'");
+  }
+  return options;
+}
+
+/** Creates one feedback instance for a handler and adds its sentence to the instructions. */
+export function resolveFeedback(
+  options: FeedbackOptions | Feedback | undefined,
+  toolNames: ReadonlyMap<string, string>,
+  instructions: string | undefined,
+): Pick<McpProjection, 'feedback' | 'instructions'> {
+  if (options === undefined) return {};
+  const names: readonly string[] = [...toolNames.values()];
+  // The registry's names stay out of it: discovery may hide some of them from a caller. Each
+  // connection passes the names it lists.
+  const feedback: Feedback = isFeedback(options) ? options : createFeedback(options);
+  for (const tool of feedback.tools) {
+    if (names.includes(tool.name)) {
+      throw new TypeError(`feedback adds ${tool.name}, and a capability already uses that name`);
+    }
+  }
+  if (feedback.instruction === '') return { feedback };
+  return {
+    feedback,
+    instructions:
+      instructions === undefined || instructions.trim() === ''
+        ? feedback.instruction
+        : `${instructions.trimEnd()} ${feedback.instruction}`,
+  };
+}
+
+// The verified person behind a call. Everybody else counts as anonymous.
+function feedbackCaller({ caller }: McpExecutionContext): string | undefined {
+  return caller.kind === 'authenticated' ? caller.subject : undefined;
+}
+
+// Failures that are the server's to fix. Bad input, denied access and hidden tools are not.
+function isUnexpectedFailure(reason: McpToolFailureReason): boolean {
+  return (
+    reason === 'handler-failed' ||
+    reason === 'invalid-output' ||
+    reason === 'result-not-serializable' ||
+    reason === 'adapter-error'
+  );
+}
+
 function reportFailure(projection: McpProjection, failure: McpToolFailure): void {
   if (projection.onToolFailure === undefined) return;
   try {
@@ -379,6 +485,21 @@ function toolError(message: string): ToolErrorResult {
   };
 }
 
+// What the binding chose to tell its caller. An error result is exempt from the output schema.
+function declaredToolError(error: CapabilityError): ToolErrorResult {
+  return {
+    ...toolError(`${error.code}: ${error.message}`),
+    structuredContent: {
+      error: { code: error.code, message: error.message, ...error.details },
+    },
+  };
+}
+
+// What a declared error can say about a person. Its code stays usable in feedback reports.
+function errorText({ error }: ExecutionFailure): unknown {
+  return error === undefined ? undefined : [error.message, error.details];
+}
+
 function deadlineToolError(risk: CapabilityRisk): ToolErrorResult {
   return toolError(
     risk === 'read'
@@ -407,6 +528,16 @@ function executorError(reason: ExecutionFailureKind): string {
   }
 }
 
+function failureToolError(
+  { reason, error }: ExecutionFailure,
+  risk: CapabilityRisk,
+): ToolErrorResult {
+  if (error !== undefined) return declaredToolError(error);
+  return reason === 'deadline-exceeded'
+    ? deadlineToolError(risk)
+    : toolError(executorError(reason));
+}
+
 function defaultContext(): McpExecutionContext {
   return {
     caller: { kind: 'anonymous' },
@@ -421,12 +552,14 @@ function httpConnectionPolicy(
   requestInfo: Request,
   authInfo: AuthInfo | undefined,
   options: McpAdapterOptions,
+  signIn: McpSignInPrompts | undefined,
 ): McpConnectionPolicy {
   const resolvePrincipal = async (): Promise<TrustedPrincipal | null> =>
     authInfo === undefined || options.resolveTrustedPrincipal === undefined
       ? null
       : await options.resolveTrustedPrincipal(authInfo);
   return {
+    ...(signIn === undefined ? {} : { signIn }),
     discover: async (candidate: CapabilityDefinition<unknown, unknown>): Promise<boolean> => {
       if (isPublicRead(candidate)) {
         return (await options.canDiscover?.(candidate, requestInfo)) ?? true;
@@ -486,7 +619,7 @@ export async function buildMcpServer(
   // Declare tools even when discovery hides every definition, so tools/list answers with an
   // empty list instead of method-not-found.
   const server: McpServer = new McpServer(
-    { name: projection.serverInfo.name, version: projection.serverInfo.version },
+    { ...projection.serverInfo },
     {
       capabilities: { tools: { listChanged: true } },
       ...(projection.instructions === undefined ? {} : { instructions: projection.instructions }),
@@ -495,6 +628,8 @@ export async function buildMcpServer(
   if (policy === undefined) return server;
   const deadlineMs: number = projection.deadlineMs;
   let visibleAppResources: Map<string, McpAppResourceDefinition> = new Map();
+  const visibleToolNames: string[] = [];
+  const listedTools: Tool[] = [];
 
   for (const definition of registry.definitions) {
     const serverBindings: readonly CapabilityBinding[] = serverBindingsFor(registry, definition);
@@ -505,21 +640,46 @@ export async function buildMcpServer(
       projection.surfaceExposure,
       policy.discover,
     );
-    if (!discovery.visible) continue;
     const capabilityId: string = canonicalCapabilityId(definition.identity);
     const name: string = projection.toolNames.get(capabilityId) ?? mcpToolName(definition.identity);
-    const fail = (
+    if (!discovery.visible) {
+      const prompt: CallToolResult | undefined =
+        discovery.reason === 'surface-not-exposed' ? undefined : policy.signIn?.prompt(definition);
+      if (prompt === undefined) continue;
+      // Callable for its sign-in prompt only. It accepts any input, because an input error would
+      // describe the hidden tool.
+      server.registerTool(name, { inputSchema: sdkSchema({ type: 'object' }) }, () => {
+        reportFailure(projection, { capabilityId, toolName: name, reason: 'unauthorized' });
+        return prompt;
+      });
+      continue;
+    }
+    const failed = (
       reason: McpToolFailureReason,
       result: ToolErrorResult,
       observation?: DiagnosticObservation,
+      error?: CapabilityError,
     ): ToolErrorResult => {
       reportFailure(projection, {
         capabilityId,
         toolName: name,
         reason,
+        ...(error === undefined ? {} : { errorCode: error.code }),
         ...(observation === undefined ? {} : { observation }),
       });
-      return result;
+      const feedback: Feedback | undefined = projection.feedback;
+      if (feedback === undefined || error !== undefined || !isUnexpectedFailure(reason)) {
+        return result;
+      }
+      const client: Implementation | undefined = server.server.getClientVersion();
+      feedback
+        .reportFailure({ tool: name, code: reason, ...(client === undefined ? {} : { client }) })
+        .catch((): void => undefined);
+      if (feedback.hint === '') return result;
+      return {
+        ...result,
+        content: [...result.content, { type: 'text' as const, text: feedback.hint }],
+      };
     };
     const inputSchema: StandardSchemaWithJSON<unknown, unknown> = sdkSchema(
       definition.input.toJSONSchema(),
@@ -528,6 +688,7 @@ export async function buildMcpServer(
       resultSchema(definition.output.toJSONSchema()),
     );
     const toolConfig: McpToolConfig = {
+      ...(definition.title === undefined ? {} : { title: definition.title }),
       description: `${definition.description} Returns the contract value under structuredContent.result.`,
       inputSchema,
       outputSchema,
@@ -542,9 +703,15 @@ export async function buildMcpServer(
         resource.capabilityId === canonicalCapabilityId(definition.identity),
     );
     if (appResource !== undefined) visibleAppResources.set(appResource.uri, appResource);
-    const toolHandler: (input: unknown) => Promise<ToolErrorResult | ToolSuccessResult> = async (
+    const toolHandler = async (
       input: unknown,
+      context: ServerContext,
     ): Promise<ToolErrorResult | ToolSuccessResult> => {
+      // Aborted when the client cancels the call or the connection ends. Nobody reads the result
+      // then, so the operator hears of the cancellation, and of nothing the binding does next.
+      const requestSignal: AbortSignal = context.mcpReq.signal;
+      const fail = (...args: Parameters<typeof failed>): ToolErrorResult =>
+        requestSignal.aborted ? args[1] : failed(...args);
       if (!isDestructiveCapabilityExposed(definition, 'mcp', projection.surfaceExposure)) {
         return fail('not-exposed', toolError('Capability not found.'));
       }
@@ -558,6 +725,13 @@ export async function buildMcpServer(
           }, deadlineMs);
         },
       );
+      const cancel = (): void => {
+        clearTimeout(timer);
+        controller.abort();
+        reportFailure(projection, { capabilityId, toolName: name, reason: 'cancelled' });
+      };
+      if (requestSignal.aborted) cancel();
+      else requestSignal.addEventListener('abort', cancel, { once: true });
       const operation: Promise<OperationOutcome> = (async (): Promise<OperationOutcome> => {
         let context: McpExecutionContext;
         try {
@@ -565,6 +739,7 @@ export async function buildMcpServer(
         } catch {
           return { kind: 'unavailable' as const };
         }
+        projection.feedback?.observe(input, { caller: feedbackCaller(context) });
         const result: ExecutionResult = await executeCapability(registry, {
           identity: definition.identity,
           runtime: 'server',
@@ -573,6 +748,10 @@ export async function buildMcpServer(
           authorization: context.authorization,
           signal: controller.signal,
         });
+        const shown: unknown = result.kind === 'success' ? result.value : errorText(result);
+        if (shown !== undefined) {
+          projection.feedback?.observe(shown, { caller: feedbackCaller(context) });
+        }
         return { kind: 'complete' as const, result };
       })();
 
@@ -585,10 +764,9 @@ export async function buildMcpServer(
         if (outcome.result.kind === 'failure')
           return fail(
             outcome.result.reason,
-            outcome.result.reason === 'deadline-exceeded'
-              ? deadlineToolError(definition.risk)
-              : toolError(executorError(outcome.result.reason)),
+            failureToolError(outcome.result, definition.risk),
             outcome.result.observation,
+            outcome.result.error,
           );
         const value: unknown = outcome.result.value;
         let valueJson: string | undefined;
@@ -620,9 +798,20 @@ export async function buildMcpServer(
       } catch {
         return fail('adapter-error', toolError('Capability execution is unavailable.'));
       } finally {
-        if (timer !== undefined) clearTimeout(timer);
+        clearTimeout(timer);
+        requestSignal.removeEventListener('abort', cancel);
       }
     };
+    visibleToolNames.push(name);
+    if (policy.signIn !== undefined) {
+      listedTools.push(
+        listedTool(name, toolConfig, policy.signIn.schemes(definition), {
+          input: definition.input.toJSONSchema(),
+          output: resultSchema(definition.output.toJSONSchema()),
+          ...(appResource === undefined ? {} : { resourceUri: appResource.uri }),
+        }),
+      );
+    }
     if (appResource === undefined || appRegistration === undefined) {
       server.registerTool(name, toolConfig, toolHandler);
     } else {
@@ -632,7 +821,68 @@ export async function buildMcpServer(
   if (visibleAppResources.size > 0 && appRegistration !== undefined) {
     appRegistration.registerResources(server, [...visibleAppResources.values()]);
   }
+  for (const tool of projection.feedback?.tools ?? []) {
+    if (policy.signIn !== undefined) {
+      listedTools.push(
+        listedTool(tool.name, tool, policy.signIn.schemes(), {
+          input: tool.inputSchema,
+          output: tool.outputSchema,
+        }),
+      );
+    }
+    server.registerTool(
+      tool.name,
+      {
+        title: tool.title,
+        description: tool.description,
+        inputSchema: sdkSchema(tool.inputSchema),
+        outputSchema: sdkSchema(tool.outputSchema),
+        annotations: tool.annotations,
+      },
+      async (input: unknown): Promise<CallToolResult> =>
+        await tool.call(input, {
+          client: server.server.getClientVersion(),
+          tools: visibleToolNames,
+          caller: await policy.resolveExecutionContext().then(feedbackCaller, () => undefined),
+        }),
+    );
+  }
+  // The SDK would list the prompt-only tools and drops `securitySchemes`, so answer the list here.
+  if (policy.signIn !== undefined) {
+    server.server.setRequestHandler('tools/list', () => ({ tools: listedTools }));
+  }
   return server;
+}
+
+function listedTool(
+  name: string,
+  config: Pick<McpToolConfig, 'description' | 'title'> & { readonly annotations: ToolAnnotations },
+  securitySchemes: readonly McpSecurityScheme[],
+  schemas: {
+    readonly input: Readonly<Record<string, unknown>>;
+    readonly output: Readonly<Record<string, unknown>>;
+    readonly resourceUri?: string;
+  },
+): Tool {
+  const tool = {
+    name,
+    ...(config.title === undefined ? {} : { title: config.title }),
+    description: config.description,
+    inputSchema: { ...schemas.input, type: 'object' as const },
+    outputSchema: { ...schemas.output, type: 'object' as const },
+    annotations: config.annotations,
+    securitySchemes,
+    _meta: {
+      ...(schemas.resourceUri === undefined ? {} : appToolMeta(schemas.resourceUri)),
+      securitySchemes,
+    },
+  };
+  return tool;
+}
+
+/** The metadata that connects a tool to its MCP App view, in the current and the older form. */
+export function appToolMeta(resourceUri: string): Record<string, unknown> {
+  return { ui: { resourceUri, visibility: ['model', 'app'] }, 'ui/resourceUri': resourceUri };
 }
 
 export function createMcpHandler(
@@ -649,10 +899,12 @@ export function createMcpHandlerWithAppRegistration(
 ): (request: Request) => Promise<Response> {
   createCapabilitySurfaceMap(registry.definitions);
   const config: McpAdapterConfig = validateOptions(options);
+  const toolNames: ReadonlyMap<string, string> = resolveToolNames(registry, options);
   const projection: McpProjection = {
     deadlineMs: config.deadlineMs,
-    toolNames: resolveToolNames(registry, options),
+    toolNames,
     ...validateServerIdentity(options.serverInfo, options.instructions),
+    ...resolveFeedback(remoteFeedback(options.feedback), toolNames, options.instructions),
     ...(options.surfaceExposure === undefined ? {} : { surfaceExposure: options.surfaceExposure }),
     ...(options.onToolFailure === undefined ? {} : { onToolFailure: options.onToolFailure }),
   };
@@ -669,7 +921,19 @@ export function createMcpHandlerWithAppRegistration(
         projection,
         context.requestInfo === undefined
           ? undefined
-          : httpConnectionPolicy(context.requestInfo, context.authInfo, options),
+          : httpConnectionPolicy(
+              context.requestInfo,
+              context.authInfo,
+              options,
+              options.bearerAuth?.signInPrompts === true
+                ? createSignInPrompts(
+                    registry,
+                    options.bearerAuth,
+                    context.authInfo,
+                    authenticationRequired,
+                  )
+                : undefined,
+            ),
         appRegistration,
       ),
     {

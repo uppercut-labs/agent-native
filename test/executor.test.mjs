@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   bindCapability,
   CapabilityDefinitionError,
+  CapabilityError,
   CapabilityRegistryError,
   createCapabilityRegistry,
   defineCapability,
@@ -376,4 +377,70 @@ test('bindings receive the authorized caller for record scoping', async () => {
   });
   assert.equal(result.kind, 'success');
   assert.deepEqual(result.value, { kind: 'authenticated', subject: 'user-1' });
+});
+
+test('a CapabilityError passes its fields to the caller, and any other exception passes nothing', async () => {
+  const definition = defineAlbum();
+  const run = async (thrown) =>
+    await executeCapability(
+      createCapabilityRegistry(
+        [definition],
+        [
+          bindCapability(definition, {
+            id: 'throwing',
+            targets: ['server'],
+            execute: () => {
+              throw thrown();
+            },
+          }),
+        ],
+      ),
+      {
+        identity: definition.identity,
+        runtime: 'server',
+        input: { slug: 'first-light' },
+        caller: { kind: 'anonymous' },
+        authorization: { authorize: () => true },
+      },
+    );
+  const declared = await run(
+    () =>
+      new CapabilityError({ code: 'NOT_FOUND', message: 'No album.', details: { status: 404 } }),
+  );
+  assert.equal(declared.reason, 'handler-failed');
+  assert.equal(declared.error.code, 'NOT_FOUND');
+  assert.equal(declared.error.message, 'No album.');
+  assert.deepEqual({ ...declared.error.details }, { status: 404 });
+  assert.ok(Object.isFrozen(declared.error.details));
+
+  // An exception that only looks like one is not declared.
+  const lookalike = Object.assign(new Error('SENTINEL'), { name: 'CapabilityError', code: 'X' });
+  for (const thrown of [() => new Error('SENTINEL'), () => lookalike, () => undefined]) {
+    const hidden = await run(thrown);
+    assert.equal(hidden.reason, 'handler-failed');
+    assert.equal('error' in hidden, false);
+  }
+});
+
+test('CapabilityError and titles refuse values a client could misread', () => {
+  const valid = { code: 'NOT_FOUND', message: 'No album.' };
+  assert.deepEqual({ ...new CapabilityError(valid).details }, {});
+  const partial = new CapabilityError({ ...valid, details: { status: 404, id: undefined } });
+  assert.deepEqual({ ...partial.details }, { status: 404 });
+  for (const options of [
+    { ...valid, code: '' },
+    { ...valid, code: 'not found' },
+    { ...valid, message: ' ' },
+    { ...valid, details: { code: 'OTHER' } },
+    { ...valid, details: { message: 'Other.' } },
+    { ...valid, details: { at: new Date() } },
+    { ...valid, details: [] },
+  ]) {
+    assert.throws(() => new CapabilityError(options), TypeError);
+  }
+  const { identity, description, input, output, risk, access } = defineAlbum();
+  const contract = { identity, description, input, output, risk, access };
+  assert.equal(defineCapability({ ...contract, title: ' Find an album ' }).title, 'Find an album');
+  assert.equal('title' in defineCapability(contract), false);
+  assert.throws(() => defineCapability({ ...contract, title: ' ' }), /title/);
 });

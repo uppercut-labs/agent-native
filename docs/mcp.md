@@ -2,6 +2,7 @@
 
 For a local command-line server that an MCP client starts as a child process, see
 [MCP over stdio](mcp-stdio.md). It shares this adapter's tools and execution.
+To let agents report problems to you, add the `feedback` option ([feedback](feedback.md)).
 
 For an application-owned local harness endpoint, see the
 [loopback bridge](harness-mcp-bridge.md). Harness control does not grant capability
@@ -10,7 +11,7 @@ permissions; discovery and execution still use the policies below.
 The MCP subpath needs the official server SDK as an explicit optional peer in the host project:
 
 ~~~sh
-npm install @modelcontextprotocol/server@2.3.0
+npm install @modelcontextprotocol/server@2.6.0
 ~~~
 
 Import the adapter from its isolated package subpath:
@@ -56,7 +57,10 @@ handler exceptions and output values.
 The default request body limit is 32 KiB and can be configured from 1 byte through 1 MiB with
 maxRequestBytes. Tool execution defaults to a 10-second deadline, configurable up to 300 seconds.
 A timed-out call receives an MCP tool error and its binding receives an aborted signal; bindings
-must observe that signal to stop their work. For a write or destructive capability, the error says
+must observe that signal to stop their work. The signal also aborts when the connection closes or a
+2026-07-28 client cancels the call. Then no result is sent, `onToolFailure` receives `cancelled`, and
+a write may still have completed. A 2025 client's cancel message has no effect over HTTP, because it
+arrives as a separate request. For a write or destructive capability, the error says
 that the write may have completed. The adapter does not retry; callers must check state before any
 retry unless the application defines an idempotency contract. Host code remains responsible for
 identity-provider configuration, transport security, grant persistence and rate limiting.
@@ -121,6 +125,23 @@ The adapter filters out definitions without one unique server binding and requir
 
 For the optional interactive MCP Apps presentation, use the isolated [/mcp-apps](mcp-apps.md) adapter and its E09 SDK conformance fixture. It keeps the regular text/structured tool result for hosts without MCP Apps rendering.
 
+## Sign-in prompts from a tool call
+
+Some hosts, such as ChatGPT, ask the person to sign in when a tool result says so, and [need each tool's OAuth scopes](https://developers.openai.com/apps-sdk/build/auth) to do it. Set `bearerAuth.signInPrompts`:
+
+~~~ts
+const handler = createMcpHandler(registry, {
+  bearerAuth: { verifier, expectedResource, signInPrompts: true },
+  // resolveTrustedPrincipal, grantAuthorization and discoverProtected as before
+});
+~~~
+
+- Every listed tool declares `securitySchemes`, on the tool and in its `_meta`. A protected capability declares `oauth2` with its own scopes. A public read declares `noauth`, or `oauth2` when the server requires a token.
+- Calling a protected tool that the token's scopes do not cover returns a tool error with `_meta["mcp/www_authenticate"]`. The challenge names the missing scopes, the scopes the token already has for this server, and your protected resource metadata. Nothing runs, and `onToolFailure` receives `unauthorized`.
+- A token that has the scopes but no grant gets no prompt, because signing in again would not help.
+
+Protected tools stay out of the list as before. The prompt does confirm to a caller who already knows a protected tool's name that it exists, and which scopes it needs. It never includes the tool's description or schema. Destructive tools without a `surfaceExposure` entry get no prompt. You still publish the resource metadata and run the authorization server.
+
 ## Protected-only servers
 
 When `bearerAuth` is configured and no capability is a public read with a server binding, a request without an `Authorization` header receives the SDK's 401 challenge with `WWW-Authenticate: Bearer`. Hosts then ask for credentials instead of connecting and seeing an empty tool list. Set `bearerAuth.required` to `true` to require a token even when public reads exist, or to `false` to keep anonymous handshakes.
@@ -131,7 +152,7 @@ Every binding receives the caller the executor authorized as `context.caller`. F
 
 ## Operator failure hook
 
-Tool errors returned to the client are deliberately generic. To see why a call failed, pass `onToolFailure`. It receives the capability ID, the tool name, a reason (an executor failure kind, or `context-unavailable`, `not-exposed`, `result-not-serializable` or `adapter-error`) and the executor's `DiagnosticObservation`. It never receives input, output, credentials or exception text. Errors thrown by the hook are ignored. To log a binding exception, catch it inside the binding.
+Tool errors returned to the client are deliberately generic, except [errors a binding declares](capabilities-and-bindings.md#errors-for-the-caller). To see why a call failed, pass `onToolFailure`. It receives the capability ID, the tool name, a reason (an executor failure kind, or `context-unavailable`, `cancelled`, `not-exposed`, `result-not-serializable` or `adapter-error`) and the executor's `DiagnosticObservation`. For a declared error it also receives the code as `errorCode`. It never receives input, output, credentials or exception text. Errors thrown by the hook are ignored. To log a binding exception, catch it inside the binding.
 
 The [E11 executor and operator recipe](https://github.com/uppercut-labs/agent-native/blob/main/examples/e11-diagnostics-fault-lab/project/src/executor-selection.mjs)
 runs with `npm run example:e11`; repeat it with `npm run selection` in the exported project.

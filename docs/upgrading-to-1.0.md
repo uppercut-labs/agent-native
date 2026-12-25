@@ -16,7 +16,7 @@ With `bearerAuth` configured and no capability that is a public read, a request 
 
 ## Zod peer range
 
-The `schema/zod` adapter accepts Zod 4.6.x (`~4.6.5`). Zod releases before 4.6 are not supported; 4.0.0 fails JSON Schema conversion.
+The `schema/zod` adapter accepts Zod 4.6.x (`~4.6.7`). Zod releases before 4.6 are not supported; 4.0.0 fails JSON Schema conversion.
 
 ## New, optional
 

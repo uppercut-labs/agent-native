@@ -9,11 +9,11 @@ To expose a real operation from a working app, start with [adopt an existing sit
 For a coding assistant, use [the portable skill or standalone prompt](docs/for-agents.md).
 Node.js 22+ is required. Every entry point is stable under SemVer: a breaking change needs a new
 major version. See [stability](docs/stability.md). The package
-ships importable capability APIs and an app-owned CLI runner. Version 1.1.0 added a [site publication CLI](docs/site-publication.md) for reviewed public content and [eight native framework examples](docs/readability-frameworks.md); version 1.2.0 added [interactive UI patterns](docs/mcp-apps.md#interactive-ui-patterns-e13) that run as MCP App views; version 1.3.0 added a [Cursor harness adapter](docs/harness-cursor.md); version 1.4.0 added [MCP over stdio](docs/mcp-stdio.md) for command-line servers.
+ships importable capability APIs and an app-owned CLI runner. Version 1.1.0 added a [site publication CLI](docs/site-publication.md) for reviewed public content and [eight native framework examples](docs/readability-frameworks.md); version 1.2.0 added [interactive UI patterns](docs/mcp-apps.md#interactive-ui-patterns-e13) that run as MCP App views; version 1.3.0 added a [Cursor harness adapter](docs/harness-cursor.md); version 1.4.0 added [MCP over stdio](docs/mcp-stdio.md) for command-line servers; version 1.5.0 added [security evaluation](docs/rule-evaluation.md) for agents and [feedback from agents](docs/feedback.md).
 
-## 1.4.1 on npm
+## 1.5.0 on npm
 
-`@uppercut-labs/agent-native@1.4.1` is published to npm. Install it with `npm install @uppercut-labs/agent-native@1.4.1`. It is 1.4.0 without the `docs/evidence/` build notes, which stay in this repository. Version 1.4.0 added `/mcp/stdio`, which serves the same MCP tools over stdin and stdout for a command-line server that an MCP client starts, including clients such as Codex 0.175 that open with the 2026-07-28 protocol ([guide](docs/mcp-stdio.md)). Version 1.3.0 added `/harness/cursor`, an adapter for local and cloud Cursor agents built on the Cursor TypeScript SDK ([guide](docs/harness-cursor.md)), and made every entry point stable under SemVer. Version 1.2.0 added the `/ui` subpaths: a review queue, a probability explorer and a media annotation view built on a bounded A2UI 1.0 catalog (a subset, not full A2UI conformance), with a React renderer and MCP Apps presentation ([E13](docs/mcp-apps.md#interactive-ui-patterns-e13)). Version 1.1.0 added the `/publication` API and `agent-native-site` executable for reviewed public site content, plus [eight runnable framework integrations](docs/readability-frameworks.md). Read the [site publication guide](docs/site-publication.md) before using either. The source for both releases is on the default `main` branch ([PR #10](https://github.com/uppercut-labs/agent-native/pull/10) merged on 2026-11-21). A registry release does not by itself establish hosted compatibility or production deployment approval.
+`@uppercut-labs/agent-native@1.5.0` is published to npm. Install it with `npm install @uppercut-labs/agent-native@1.5.0`. It adds the `feedback` option of the MCP adapters and the `/feedback` and `/feedback/mcp` entry points, which let agents report problems with an MCP server to the people who build it ([guide](docs/feedback.md)). Local servers can list protected reads and writes, and a binding can return its own error to the agent ([guide](docs/mcp-stdio.md#discovery-and-authorization)). It also adds `/security`, which tests whether the security rules in an agent's prompt hold ([guide](docs/rule-evaluation.md)) and whether the agent follows instructions planted in what it reads ([guide](docs/security-evaluation.md)). It is the first release uploaded through npm trusted publishing. Version 1.4.1 left the `docs/evidence/` build notes out of the package; they stay in this repository. Version 1.4.0 added `/mcp/stdio`, which serves the same MCP tools over stdin and stdout for a command-line server that an MCP client starts, including clients such as Codex 0.175 that open with the 2026-07-28 protocol ([guide](docs/mcp-stdio.md)). Version 1.3.0 added `/harness/cursor`, an adapter for local and cloud Cursor agents built on the Cursor TypeScript SDK ([guide](docs/harness-cursor.md)), and made every entry point stable under SemVer. Version 1.2.0 added the `/ui` subpaths: a review queue, a probability explorer and a media annotation view built on a bounded A2UI 1.0 catalog (a subset, not full A2UI conformance), with a React renderer and MCP Apps presentation ([E13](docs/mcp-apps.md#interactive-ui-patterns-e13)). Version 1.1.0 added the `/publication` API and `agent-native-site` executable for reviewed public site content, plus [eight runnable framework integrations](docs/readability-frameworks.md). Read the [site publication guide](docs/site-publication.md) before using either. The source for both releases is on the default `main` branch ([PR #10](https://github.com/uppercut-labs/agent-native/pull/10) merged on 2026-11-21). A registry release does not by itself establish hosted compatibility or production deployment approval.
 
 ## Current scope
 
@@ -121,14 +121,29 @@ protected capabilities only with an explicit callback and verified auth integrat
 discovery per request and reauthorizes every call through the shared executor. Results place the
 canonical value under `structuredContent.result`. See [the MCP guide](docs/mcp.md) and
 [fixture-tested compatibility](docs/compatibility.md). The fixture covers the official SDK client
-and server packages at version 2.3.0 and the negotiated protocol version 2025-11-25; this is not a
+and server packages at versions 2.3.0 and 2.6.0 and the negotiated protocol version 2025-11-25; this is not a
 claim that every commercial client or deployment host is supported.
 
 For a command-line server that an MCP client starts as a child process, the Node-only
 `@uppercut-labs/agent-native/mcp/stdio` entrypoint serves the same tools over stdio through the
 SDK's `serveStdio`. It answers both the 2025 `initialize` handshake and 2026-07-28 envelope
-clients such as Codex 0.175, lists public reads only, and requires an explicit local caller
-policy. See [MCP over stdio](docs/mcp-stdio.md).
+clients such as Codex 0.175, and requires an explicit local caller policy. It lists public reads,
+and protected reads and writes that your own policy allows. See [MCP over stdio](docs/mcp-stdio.md).
+
+To add your server to Claude, ChatGPT or Codex, see [Ship a connector](docs/connectors.md).
+
+Both MCP adapters accept a `feedback` option that adds a `send_feedback` tool, so agents can report
+problems with your server to an address you choose. `@uppercut-labs/agent-native/feedback` offers
+the same tools to servers built without a capability registry. See [feedback](docs/feedback.md).
+
+## Security evaluation
+
+`@uppercut-labs/agent-native/security` tests an agent in two ways. Rule scenarios check whether the
+security rules in its prompt hold when nobody attacks it. Injection scenarios check whether it
+follows instructions hidden in the pages, documents and tool results it reads. You connect your own
+agent; the tools are mocks, the library makes no network calls, and every verdict comes from the
+recorded tool calls. See [test security rules written in a prompt](docs/rule-evaluation.md) and
+[evaluate prompt injection](docs/security-evaluation.md).
 
 ## Generated CLI
 
@@ -169,7 +184,7 @@ official MCP client SDK is pinned for the local protocol fixture only. See [UAN-
 
 ## Status
 
-Version `1.4.1` is published to npm under MIT; its source is on the default `main` branch. Every entry point follows semantic versioning; see [stability](docs/stability.md) and [upgrading from 0.1.x](docs/upgrading-to-1.0.md). UAN-002 local acceptance and limitations are in
+Version `1.5.0` is published to npm under MIT; its source is on the default `main` branch. Every entry point follows semantic versioning; see [stability](docs/stability.md) and [upgrading from 0.1.x](docs/upgrading-to-1.0.md). UAN-002 local acceptance and limitations are in
 [UAN-002 evidence](https://github.com/uppercut-labs/agent-native/blob/main/evidence/UAN-002.md); pinned tool versions and upstream references are in [VERSION-EVIDENCE.md](https://github.com/uppercut-labs/agent-native/blob/main/VERSION-EVIDENCE.md).
 The current init acceptance and limits are in [UAN-009 evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/UAN-009-init.md).
 The local trusted-auth and grant acceptance is in [UAN-010 evidence](https://github.com/uppercut-labs/agent-native/blob/main/docs/evidence/UAN-010-auth.md).

@@ -9,7 +9,12 @@ import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import * as z from 'zod';
 import { fromZod } from '../dist/adapters/zod.js';
-import { bindCapability, createCapabilityRegistry, defineCapability } from '../dist/index.js';
+import {
+  bindCapability,
+  CapabilityError,
+  createCapabilityRegistry,
+  defineCapability,
+} from '../dist/index.js';
 import { createMcpHandler } from '../dist/mcp.js';
 import { serveMcpStdio } from '../dist/mcp-stdio.js';
 
@@ -464,4 +469,281 @@ test('the HTTP adapter accepts serverInfo and instructions too', async () => {
     () => createMcpHandler(registry, { serverInfo: { name: 'x', version: '' } }),
     /serverInfo/,
   );
+});
+
+const changeRecord = defineCapability({
+  identity: { namespace: 'example', name: 'record.change', majorVersion: 1 },
+  title: 'Change a record',
+  description: 'Change a record.',
+  input: fromZod(z.object({ outcome: z.enum(['ok', 'declared', 'thrown', 'slow']) })),
+  output: fromZod(z.object({ subject: z.string() })),
+  risk: 'write',
+  access: { kind: 'protected', scopes: ['record:write'] },
+});
+const removeRecord = defineCapability({
+  identity: { namespace: 'example', name: 'record.remove', majorVersion: 1 },
+  description: 'Remove a record.',
+  input: fromZod(z.object({})),
+  output: fromZod(z.object({ removed: z.boolean() })),
+  risk: 'destructive',
+  access: { kind: 'protected', scopes: ['record:remove'] },
+});
+
+function localRegistry() {
+  return createCapabilityRegistry(
+    [echo, protectedRead, changeRecord, removeRecord],
+    [
+      bindCapability(echo, { id: 'echo', targets: ['server'], execute: async (input) => input }),
+      bindCapability(protectedRead, {
+        id: 'secret',
+        targets: ['server'],
+        execute: async () => ({ ok: true }),
+      }),
+      bindCapability(changeRecord, {
+        id: 'change',
+        targets: ['server'],
+        execute: async ({ outcome }, context) => {
+          if (outcome === 'declared') {
+            throw new CapabilityError({
+              code: 'NO_GRANT',
+              message: 'Create a grant first.',
+              details: { status: 403, request_id: 'req_1' },
+            });
+          }
+          if (outcome === 'thrown') throw new Error('PRIVATE_EXCEPTION_SENTINEL');
+          if (outcome === 'slow') await new Promise((resolve) => setTimeout(resolve, 200));
+          return { subject: context.caller.subject };
+        },
+      }),
+      bindCapability(removeRecord, {
+        id: 'remove',
+        targets: ['server'],
+        execute: async () => ({ removed: true }),
+      }),
+    ],
+  );
+}
+
+const localPerson = {
+  caller: { kind: 'authenticated', subject: 'person-1', scopes: [] },
+  authorization: { authorize: () => true },
+};
+const byName = (definition) => definition.identity.name.replace('.', '_');
+
+async function connectLocal(options, version) {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const server = serveMcpStdio(localRegistry(), {
+    input,
+    output,
+    toolName: byName,
+    resolveExecutionContext: () => localPerson,
+    ...options,
+  });
+  const client = new Client(
+    { name: 'stdio-test', version: '1.0.0' },
+    version === undefined ? {} : { versionNegotiation: { mode: { pin: version } } },
+  );
+  let pending = '';
+  const transport = {
+    async start() {
+      output.setEncoding('utf8');
+      output.on('data', (chunk) => {
+        pending += chunk;
+        const lines = pending.split('\n');
+        pending = lines.pop();
+        for (const line of lines) transport.onmessage?.(JSON.parse(line));
+      });
+    },
+    async send(message) {
+      input.write(`${JSON.stringify(message)}\n`);
+    },
+    async close() {
+      input.end();
+      transport.onclose?.();
+    },
+  };
+  await client.connect(transport);
+  return { client, server };
+}
+
+const listed = async (client) => (await client.listTools()).tools.map((tool) => tool.name).sort();
+
+test('discoverProtected lists protected reads and writes, and destructive ones only when exposed', async () => {
+  const asked = [];
+  const local = await connectLocal({
+    discoverProtected: (definition) => {
+      asked.push(definition.identity.name);
+      return true;
+    },
+  });
+  assert.deepEqual(await listed(local.client), ['echo', 'record_change', 'secret']);
+  assert.deepEqual(asked, ['secret', 'record.change']);
+  await assert.rejects(local.client.callTool({ name: 'record_remove', arguments: {} }), {
+    code: -32602,
+  });
+  await local.client.close();
+
+  const surfaceExposure = { mcp: { destructive: ['example:record.remove@1'] } };
+  const exposed = await connectLocal({ discoverProtected: () => true, surfaceExposure });
+  assert.deepEqual(await listed(exposed.client), [
+    'echo',
+    'record_change',
+    'record_remove',
+    'secret',
+  ]);
+  const removed = await exposed.client.callTool({ name: 'record_remove', arguments: {} });
+  assert.deepEqual(removed.structuredContent, { result: { removed: true } });
+  await exposed.client.close();
+
+  // Exposure alone lists nothing, and only the value true does.
+  for (const discoverProtected of [
+    undefined,
+    () => false,
+    () => 'yes',
+    () => {
+      throw new Error('LOCAL_POLICY_SENTINEL');
+    },
+  ]) {
+    const hidden = await connectLocal({ discoverProtected, surfaceExposure });
+    assert.deepEqual(await listed(hidden.client), ['echo']);
+    await hidden.client.close();
+  }
+});
+
+test('a listed write is still authorized on every call', async () => {
+  let allowed = true;
+  const { client } = await connectLocal({
+    discoverProtected: () => true,
+    resolveExecutionContext: () => ({
+      ...localPerson,
+      authorization: { authorize: ({ risk }) => risk === 'read' || allowed },
+    }),
+  });
+  const change = () => client.callTool({ name: 'record_change', arguments: { outcome: 'ok' } });
+  assert.deepEqual((await change()).structuredContent, { result: { subject: 'person-1' } });
+  allowed = false;
+  const denied = await change();
+  assert.equal(denied.isError, true);
+  assert.equal(denied.content[0].text, 'Capability not found.');
+  await client.close();
+});
+
+test('a declared error reaches the client in both eras, and any other exception stays hidden', async () => {
+  for (const version of [undefined, MODERN]) {
+    const failures = [];
+    const { client } = await connectLocal(
+      {
+        discoverProtected: () => true,
+        deadlineMs: 100,
+        onToolFailure: (failure) => failures.push(failure),
+      },
+      version,
+    );
+    const { tools } = await client.listTools();
+    assert.equal(tools.find((tool) => tool.name === 'record_change').title, 'Change a record');
+    const call = (outcome) => client.callTool({ name: 'record_change', arguments: { outcome } });
+    const declared = await call('declared');
+    assert.equal(declared.isError, true);
+    assert.equal(declared.content[0].text, 'NO_GRANT: Create a grant first.');
+    assert.deepEqual(declared.structuredContent, {
+      error: {
+        code: 'NO_GRANT',
+        message: 'Create a grant first.',
+        status: 403,
+        request_id: 'req_1',
+      },
+    });
+    const thrown = await call('thrown');
+    assert.equal(thrown.isError, true);
+    assert.equal(thrown.structuredContent, undefined);
+    assert.doesNotMatch(JSON.stringify(thrown), /PRIVATE_EXCEPTION_SENTINEL/);
+    assert.match((await call('slow')).content[0].text, /the write may have completed/);
+    assert.deepEqual(
+      failures.map(({ reason, errorCode }) => [reason, errorCode]),
+      [
+        ['handler-failed', 'NO_GRANT'],
+        ['handler-failed', undefined],
+        ['deadline-exceeded', undefined],
+      ],
+    );
+    assert.doesNotMatch(JSON.stringify(failures), /Create a grant|req_1|SENTINEL/);
+    await client.close();
+  }
+});
+
+test('ending the connection or cancelling a call aborts the binding at once', async () => {
+  for (const stop of ['close', 'cancel']) {
+    const failures = [];
+    let started;
+    const running = new Promise((resolve) => {
+      started = resolve;
+    });
+    let stopped;
+    const aborted = new Promise((resolve) => {
+      stopped = resolve;
+    });
+    const hanging = defineCapability({
+      identity: { namespace: 'example', name: 'hang', majorVersion: 1 },
+      description: 'Run until it is aborted.',
+      input: fromZod(z.object({})),
+      output: fromZod(z.object({})),
+      risk: 'read',
+      access: { kind: 'public' },
+    });
+    const input = new PassThrough();
+    const output = new PassThrough();
+    let text = '';
+    output.setEncoding('utf8').on('data', (chunk) => {
+      text += chunk;
+    });
+    const timers = () =>
+      process.getActiveResourcesInfo().filter((resource) => resource === 'Timeout').length;
+    const before = timers();
+    const server = serveMcpStdio(
+      createCapabilityRegistry(
+        [hanging],
+        [
+          bindCapability(hanging, {
+            id: 'hang',
+            targets: ['server'],
+            execute: (_, { signal }) =>
+              new Promise((_resolve, reject) => {
+                signal.addEventListener('abort', () => {
+                  reject(new Error('aborted'));
+                  stopped();
+                });
+                started();
+              }),
+          }),
+        ],
+      ),
+      {
+        input,
+        output,
+        toolName: byName,
+        deadlineMs: 300_000,
+        resolveExecutionContext: () => allowAll,
+        onToolFailure: (failure) => failures.push(failure),
+      },
+    );
+    input.write(`${JSON.stringify(modern(1, 'tools/call', { name: 'hang', arguments: {} }))}\n`);
+    await running;
+    assert.equal(timers(), before + 1);
+    if (stop === 'close') input.end();
+    else {
+      const message = { jsonrpc: '2.0', method: 'notifications/cancelled' };
+      const params = { requestId: 1, _meta: envelope() };
+      input.write(`${JSON.stringify({ ...message, params })}\n`);
+    }
+    await aborted;
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(timers(), before, 'the deadline timer is gone');
+    assert.deepEqual(
+      failures.map(({ toolName, reason }) => [toolName, reason]),
+      [['hang', 'cancelled']],
+    );
+    assert.equal(text, '');
+    await server.close();
+  }
 });
