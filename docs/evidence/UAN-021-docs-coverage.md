@@ -1,7 +1,7 @@
 # UAN-021 documentation coverage evidence
 
 This documentation audit used an isolated clone on `research` at public base
-`79f7e4ea8324ed616d83c04715a1eaf4dd175144`, Node.js 24.18.0 and
+`c9cee12191be77b5a0cb41f52c050b1b65df1a11`, Node.js 24.18.0 and
 `npm ci --ignore-scripts --no-audit --no-fund`. The clone has no canonical
 Git remote write. The package remains private at `0.0.0`.
 

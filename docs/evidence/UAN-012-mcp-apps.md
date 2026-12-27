@@ -1,6 +1,6 @@
 # UAN-012 MCP Apps adapter evidence
 
-The implementation was pushed as `47d089e072023504d66b32dabc7b9c4950111654`. [Node 22/24 CI](https://github.com/uppercut-labs/agent-native/actions/runs/37097823731) passed the root check and package dry-run on both versions. Local work and tests ran on `research` over SSH with Node 25.9.0 and npm 11.12.1, without foreground desktop use.
+The implementation was pushed as `0dd5dfa74e854894bf132e4dd074bf76584f4d9b`. [Node 22/24 CI](https://github.com/uppercut-labs/agent-native/actions/runs/37097823731) passed the root check and package dry-run on both versions. Local work and tests ran on `research` over SSH with Node 25.9.0 and npm 11.12.1, without foreground desktop use.
 
 ## Verified behavior
 

@@ -2,7 +2,7 @@
 
 ## Integrated into the package source — November 16, 2026
 
-Integrated on branch `agent-native-ui` from `feat/site-publication-v1-1` at `a605fde` (package 1.1.0), on macOS with Node.js 26.10.0, the repository's TypeScript 7.0.2 and Biome 2.5.15.
+Integrated on branch `agent-native-ui` from `feat/site-publication-v1-1` at `ae307b5` (package 1.1.0), on macOS with Node.js 26.10.0, the repository's TypeScript 7.0.2 and Biome 2.5.15.
 
 | Check | Observed result | Boundary |
 |---|---|---|

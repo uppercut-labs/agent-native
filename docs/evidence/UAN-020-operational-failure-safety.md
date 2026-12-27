@@ -1,6 +1,6 @@
 # UAN-020 operational failure safety evidence
 
-This is a local fixture result from an isolated research checkout at public base `8a502b5` on
+This is a local fixture result from an isolated research checkout at public base `cddbc15` on
 Node.js 24.18.0. It extends the E07/MCP App threat-fixture note without claiming a deployed host.
 
 ## Timed-out writes

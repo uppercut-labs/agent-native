@@ -1,6 +1,6 @@
 # UAN-022 focused overhead and resolved license inventory
 
-Measured 2026-10-03 on research macOS arm64, Node 24.18.0, from isolated source commit `84a5e479f51177a1321630b3955c6bfb93f2e169`. This is package evidence for the private `0.0.0` candidate, not an npmjs installation or release certification. A normal `npm pack --json` ran `prepack` and built the declared exports. The resulting tarball was 135,833 bytes. All consumers below installed that tarball with `npm install --ignore-scripts --no-audit --no-fund`.
+Measured 2026-10-03 on research macOS arm64, Node 24.18.0, from isolated source commit `e3fd140a0ab5b748b326442b89e8a446ef545b1d`. This is package evidence for the private `0.0.0` candidate, not an npmjs installation or release certification. A normal `npm pack --json` ran `prepack` and built the declared exports. The resulting tarball was 135,833 bytes. All consumers below installed that tarball with `npm install --ignore-scripts --no-audit --no-fund`.
 
 ## Cold-process invocation and browser bundles
 

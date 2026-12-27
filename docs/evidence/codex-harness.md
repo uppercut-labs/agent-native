@@ -45,7 +45,7 @@ operation are not advertised by this adapter.
 is published and npm `latest` resolves to 0.1.1. Its registry download matches the
 reviewed GitHub release archive byte-for-byte: SHA-256
 `a1ce884f89eadba319d6fbad5c9b09b05575a7ab15998bcfd4a6ad8cc8228fbb`, source
-`ab79aed4b8556752b33286f2edf261a07b3921d1`, 168772 bytes / 152 files.
+`38c0f781228a6d2df1c21aa08a5de69ed18b65f3`, 168772 bytes / 152 files.
 
 A fresh consumer installed this exact version from npm, imported root/browser/Codex
 without optional peers and verified actionable missing-runtime guidance without

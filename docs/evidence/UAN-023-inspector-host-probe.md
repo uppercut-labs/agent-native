@@ -1,6 +1,6 @@
 # UAN-023 named-client and host availability probe
 
-Date: 2026-10-03 UTC. Isolated source commit: `076b4197e49997da190389d9e247521baa3bab50`. Host: `research`, macOS 27.0 build 26A425, Node 25.9.0, npm 11.12.1. These observations do not complete UAN-023 or the v1 release matrix.
+Date: 2026-10-03 UTC. Isolated source commit: `2d151649adc2c4488a8653a94e04e03a5fbbc0f9`. Host: `research`, macOS 27.0 build 26A425, Node 25.9.0, npm 11.12.1. These observations do not complete UAN-023 or the v1 release matrix.
 
 ## Pinned named MCP client over HTTP
 

@@ -13,7 +13,7 @@ credential values; successful CLI envelopes remain isolated on stdout.
 
 ## Pinned environment and upstream check
 
-- Repository baseline: `eb7ef4f`.
+- Repository baseline: `3e0ab77`.
 - Project requirement: Node.js 22 or newer. The original Codex sandbox used Node.js v26.9.0 and
   npm 11.19.1; the independent plain-SSH rerun used Node.js v24.18.0 and npm 11.16.0.
 - Fixture runtime: `hono` 4.13.12 and `@hono/node-server` 2.1.3.

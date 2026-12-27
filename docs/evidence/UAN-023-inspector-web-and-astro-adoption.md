@@ -1,6 +1,6 @@
 # UAN-023: Inspector web host and clean-context Astro adoption
 
-Date: 2026-10-03 UTC. Isolated public source base: `8a502b5` on `research` (macOS 27.0, build 26A425; Node 25.9.0; npm 11.12.1). This is a delegated clean-context agent using only public package docs, public example source, and official host docs. It is not an unrelated human trial. No canonical checkout was edited for these observations.
+Date: 2026-10-03 UTC. Isolated public source base: `cddbc15` on `research` (macOS 27.0, build 26A425; Node 25.9.0; npm 11.12.1). This is a delegated clean-context agent using only public package docs, public example source, and official host docs. It is not an unrelated human trial. No canonical checkout was edited for these observations.
 
 ## Named MCP Apps web host
 

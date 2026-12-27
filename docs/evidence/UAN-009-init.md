@@ -1,9 +1,9 @@
 # UAN-009 existing-project init evidence
 
 The programmatic `@uppercut-labs/agent-native/init` entrypoint was implemented in
-[`638d79f`](https://github.com/uppercut-labs/agent-native/commit/638d79f76c40a94ed728010e689db69b86e21ae4)
+[`1ab5902`](https://github.com/uppercut-labs/agent-native/commit/1ab59029d4ec526a2c94cc10cbb80ceaf11a55db)
 and its cross-version fixture check was corrected in
-[`19e108f`](https://github.com/uppercut-labs/agent-native/commit/19e108f3e4fcd8fffade0295a964d1cc99f78d02).
+[`5bf1aa5`](https://github.com/uppercut-labs/agent-native/commit/5bf1aa54ba912fc5d6d7eb0c1578b69e75530daf).
 Builds and fixture runs used `research` over SSH, with Node 25.9.0 and npm
 11.12.1. [GitHub CI run 37092885820](https://github.com/uppercut-labs/agent-native/actions/runs/37092885820)
 passed the package check and pack dry run on Node 22 and 24.

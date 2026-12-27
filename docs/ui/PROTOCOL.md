@@ -35,6 +35,6 @@ Drafts are overlaid on authoritative data and explicitly marked conflicted when 
 Read on November 16, 2026:
 - `a2ui-project/a2ui/specification/v1_0/docs/a2ui_protocol.md` (blob `91d8f3e0e2918e4131e8c622100d23605c580617`).
 - `modelcontextprotocol/ext-apps/src/app.ts` and official quickstart: register result handlers before `App.connect`; use `App.callServerTool`, not direct token-bearing iframe fetches.
-- Existing Agent Native `src/mcp-apps.ts`, pinned source `a605fdebef2ff1705340f95a41b9a5a5b24346cc`: official SDK helpers, registered `ui://` resources, closed CSP and existing shared executor.
+- Existing Agent Native `src/mcp-apps.ts`, pinned source `ae307b59a287ce60c4a54a30d14ea008c0de8078`: official SDK helpers, registered `ui://` resources, closed CSP and existing shared executor.
 
 Reference inspection is not runtime interoperability evidence. See `VERIFICATION.md`.

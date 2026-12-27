@@ -2,7 +2,7 @@
 
 ## Source boundary
 
-The intended source base is `uppercut-labs/agent-native`, branch `feat/site-publication-v1-1`, commit `a605fdebef2ff1705340f95a41b9a5a5b24346cc` (package 1.1.0). The inspected `main` still described 1.0.1. Do not overwrite main's package manifest or discard unrelated 1.1 work.
+The intended source base is `uppercut-labs/agent-native`, branch `feat/site-publication-v1-1`, commit `ae307b59a287ce60c4a54a30d14ea008c0de8078` (package 1.1.0). The inspected `main` still described 1.0.1. Do not overwrite main's package manifest or discard unrelated 1.1 work.
 
 The candidate's root package is a **private validation wrapper**, not a proposed second npm product. It is never copied over the existing package. The additive integration tool installs source/tests/docs and merges only isolated exports and a named check script.
 
